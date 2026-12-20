@@ -11,10 +11,10 @@
 
 #include "HubVersion.h"
 #include "I18n.h"
-#include "Paths.h"
-#include "Shell.h"
+#include "core/Paths.h"
+#include "core/Shell.h"
 #include "Theme.h"
-#include "Version.h"
+#include "core/Version.h"
 
 namespace hub {
 namespace fs = std::filesystem;

@@ -5,7 +5,8 @@ Notes for anyone changing the hub, people and AI agents alike. What the hub does
 ## Layout
 
 ```
-src/core/     the logic, no UI (library hub_core; the tests link only this)
+src/core/     the logic, no UI (library hub_core; the tests link only this). Included as "core/X.h": a bare
+              "Process.h" would be found for the CRT's <process.h> on Windows (case-insensitive)
   Releases      GitHub Releases + engine-release.json (the manifest the engine's release workflow writes)
   Engines       installed releases (<engines dir>/<version>/hub-engine.json), local engine folders, install / uninstall
   Projects      reading .meproject files, the editor's command line (--project, --create-project)

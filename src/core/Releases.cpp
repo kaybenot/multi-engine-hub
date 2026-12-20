@@ -1,11 +1,11 @@
-#include "Releases.h"
+#include "core/Releases.h"
 
 #include <algorithm>
 #include <nlohmann/json.hpp>
 
-#include "Http.h"
-#include "Paths.h"
-#include "Version.h"
+#include "core/Http.h"
+#include "core/Paths.h"
+#include "core/Version.h"
 
 namespace hub {
 using json = nlohmann::json;

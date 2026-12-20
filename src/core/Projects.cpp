@@ -1,10 +1,10 @@
-#include "Projects.h"
+#include "core/Projects.h"
 
 #include <chrono>
 #include <cstring>
 #include <nlohmann/json.hpp>
 
-#include "Paths.h"
+#include "core/Paths.h"
 
 namespace hub {
 namespace fs = std::filesystem;

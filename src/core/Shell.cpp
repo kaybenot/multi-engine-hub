@@ -1,9 +1,9 @@
-#include "Shell.h"
+#include "core/Shell.h"
 
 #include <thread>
 
-#include "Paths.h"
-#include "Process.h"
+#include "core/Paths.h"
+#include "core/Process.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN

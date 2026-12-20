@@ -35,7 +35,8 @@ add_library(hub_core STATIC
     src/core/Sha256.cpp
     src/core/Shell.cpp
     src/core/Version.cpp)
-target_include_directories(hub_core PUBLIC src/core ${CMAKE_BINARY_DIR}/generated)
+# included as "core/Process.h": a bare "Process.h" would shadow the CRT's <process.h> on Windows
+target_include_directories(hub_core PUBLIC src ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(hub_core PUBLIC nlohmann_json::nlohmann_json)
 if(WIN32)
     target_link_libraries(hub_core PUBLIC winhttp shell32 ole32)

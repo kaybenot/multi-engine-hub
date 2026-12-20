@@ -1,11 +1,11 @@
-#include "Settings.h"
+#include "core/Settings.h"
 
 #include <algorithm>
 #include <cctype>
 #include <nlohmann/json.hpp>
 
-#include "Paths.h"
-#include "Releases.h"
+#include "core/Paths.h"
+#include "core/Releases.h"
 
 namespace hub {
 namespace fs = std::filesystem;

@@ -1,10 +1,10 @@
-#include "Http.h"
+#include "core/Http.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 
-#include "Paths.h"
+#include "core/Paths.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN

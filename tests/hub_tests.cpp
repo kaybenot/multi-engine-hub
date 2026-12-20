@@ -6,14 +6,14 @@
 #include <string>
 #include <vector>
 
-#include "Engines.h"
-#include "Paths.h"
-#include "Process.h"
-#include "Projects.h"
-#include "Releases.h"
-#include "Settings.h"
-#include "Sha256.h"
-#include "Version.h"
+#include "core/Engines.h"
+#include "core/Paths.h"
+#include "core/Process.h"
+#include "core/Projects.h"
+#include "core/Releases.h"
+#include "core/Settings.h"
+#include "core/Sha256.h"
+#include "core/Version.h"
 
 namespace fs = std::filesystem;
 using namespace hub;

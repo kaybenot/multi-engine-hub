@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 
-#include "Job.h"
-#include "Releases.h"
+#include "core/Job.h"
+#include "core/Releases.h"
 
 namespace hub {
 

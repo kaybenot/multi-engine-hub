@@ -1,12 +1,6 @@
 // Multi Engine Hub: installs engine versions from GitHub Releases and opens each game project with its engine.
 //   MultiEngineHub [--page projects|engines|settings] [--screenshot <file.bmp> [--frames N]]
 //   --screenshot: draws N frames (default 90), saves the window as a BMP and quits (documentation, checks in CI)
-#include <SDL3/SDL.h>
-#include <SDL3/SDL_main.h>  // WinMain on Windows (the hub is a windowed program there: no console)
-#include <imgui.h>
-#include <imgui_impl_sdl3.h>
-#include <imgui_impl_sdlrenderer3.h>
-
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -14,7 +8,14 @@
 #include <string>
 
 #include "HubApp.h"
-#include "Paths.h"
+
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>  // WinMain on Windows (the hub is a windowed program there: no console)
+#include <imgui.h>
+#include <imgui_impl_sdl3.h>
+#include <imgui_impl_sdlrenderer3.h>
+
+#include "core/Paths.h"
 #include "Theme.h"
 
 namespace {

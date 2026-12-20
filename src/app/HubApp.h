@@ -1,7 +1,5 @@
 #pragma once
 // The hub's window: projects, engines and settings.
-#include <SDL3/SDL.h>
-
 #include <atomic>
 #include <filesystem>
 #include <memory>
@@ -11,12 +9,14 @@
 #include <thread>
 #include <vector>
 
-#include "Engines.h"
-#include "Job.h"
-#include "Process.h"
-#include "Projects.h"
-#include "Releases.h"
-#include "Settings.h"
+#include <SDL3/SDL.h>
+
+#include "core/Engines.h"
+#include "core/Job.h"
+#include "core/Process.h"
+#include "core/Projects.h"
+#include "core/Releases.h"
+#include "core/Settings.h"
 
 namespace hub {
 

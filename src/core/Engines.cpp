@@ -1,4 +1,4 @@
-#include "Engines.h"
+#include "core/Engines.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -6,11 +6,11 @@
 #include <nlohmann/json.hpp>
 #include <regex>
 
-#include "Http.h"
-#include "Paths.h"
-#include "Process.h"
-#include "Sha256.h"
-#include "Version.h"
+#include "core/Http.h"
+#include "core/Paths.h"
+#include "core/Process.h"
+#include "core/Sha256.h"
+#include "core/Version.h"
 
 namespace hub {
 namespace fs = std::filesystem;
