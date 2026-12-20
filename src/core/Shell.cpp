@@ -15,6 +15,23 @@
 namespace hub {
 namespace fs = std::filesystem;
 
+bool deletePermanently(const fs::path& path, std::string* error) {
+    std::error_code ec;
+    for (auto it = fs::recursive_directory_iterator(path, fs::directory_options::skip_permission_denied, ec);
+         !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
+        if (it->is_symlink(ec)) continue;
+        fs::permissions(it->path(), fs::perms::owner_write, fs::perm_options::add, ec);
+        ec.clear();
+    }
+    ec.clear();
+    fs::remove_all(path, ec);
+    if (ec) {
+        if (error) *error = "cannot delete " + pathToUtf8(path) + ": " + ec.message() + " (is a file of it still open?)";
+        return false;
+    }
+    return true;
+}
+
 #ifdef _WIN32
 void revealInFileManager(const fs::path& path) {
     std::error_code ec;
@@ -61,10 +78,7 @@ bool moveToTrash(const fs::path& path, std::string* error) {
         std::string output;
         if (runAndWait(gio, {"trash", pathToUtf8(path)}, {}, &output) == 0) return true;
     }
-    std::error_code ec;
-    fs::remove_all(path, ec);
-    if (ec && error) *error = ec.message();
-    return !ec;
+    return deletePermanently(path, error);
 }
 #endif
 

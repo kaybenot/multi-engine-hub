@@ -12,6 +12,7 @@
 #include "core/Projects.h"
 #include "core/Releases.h"
 #include "core/Settings.h"
+#include "core/Shell.h"
 #include "core/Sha256.h"
 #include "core/Version.h"
 
@@ -304,6 +305,18 @@ TEST(install_release) {
     local.root = t.path / "src" / root;
     CHECK(!uninstallEngine(local, engines, &error));
     CHECK(fs::exists(local.root));
+}
+
+TEST(delete_permanently) {
+    TempDir t;
+    const fs::path p = t.path / "Game";
+    writeFile(p / "Game.meproject", "{}");
+    writeFile(p / ".git/objects/ab/cdef", "object");
+    fs::permissions(p / ".git/objects/ab/cdef", fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write, fs::perm_options::remove);
+    std::string error;
+    CHECK(deletePermanently(p, &error));
+    CHECK(!fs::exists(p));
+    CHECK(fs::exists(t.path));
 }
 
 TEST(processes) {
