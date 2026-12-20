@@ -1,0 +1,46 @@
+# Working on Multi Engine Hub
+
+Notes for anyone changing the hub, people and AI agents alike. What the hub does and why: [design](docs/design.md).
+
+## Layout
+
+```
+src/core/     the logic, no UI (library hub_core; the tests link only this)
+  Releases      GitHub Releases + engine-release.json (the manifest the engine's release workflow writes)
+  Engines       installed releases (<engines dir>/<version>/hub-engine.json), local engine folders, install / uninstall
+  Projects      reading .meproject files, the editor's command line (--project, --create-project)
+  Settings      settings.json in the user's config folder
+  Http          HTTPS GET: WinHTTP (Windows), libcurl (Linux); file:// for tests
+  Process       child processes (editor, tar, git) with their output in a log file
+  Sha256, Version, Paths, Shell (file manager, recycle bin)
+src/app/      the window: SDL3 + Dear ImGui (SDL_Renderer), HubApp (pages and dialogs), Theme (the editor's look), I18n
+locales/      UI translations (<code>.json, compiled into the executable)
+tests/        hub_tests (logic, incl. a full install from a file:// release), data/ (a saved GitHub answer)
+scripts/      check_locales.py (every UI text translated)
+```
+
+## Building and testing
+
+```
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build && ctest --test-dir build
+python3 scripts/check_locales.py
+```
+
+`MultiEngineHub --page engines --screenshot out.bmp` draws a page and saves it (documentation images; set
+`ME_HUB_RELEASES_FILE` to a saved `GET /releases` answer to show releases without GitHub).
+
+CI (`.github/workflows/ci.yml`) builds and tests on Windows and Linux on pushes to `main` and on pull requests.
+The **Release** workflow (run by hand) builds both platforms and publishes `v<version>` from `CMakeLists.txt`:
+raise `project(MultiEngineHub VERSION ...)` first.
+
+## Conventions
+
+- Everything in the repository and on GitHub is in English; the only other languages are the UI translations.
+  UI texts are English in the code (`tr("Install")`, `trf("Installing {}", v)`) and translated in
+  `locales/<code>.json`; keep `{}` placeholders. `scripts/check_locales.py` fails on a missing or unused text.
+- C++20, the style of the engine (4 spaces, 160 columns). The hub stays one executable with no data files.
+- The contract with the engine is `engine-release.json` (schema 1, see the engine's `docs/design/releases.md`) and
+  the editor's command line. A change to either needs the engine's side first; a hub must keep reading older
+  releases.
+- Work that blocks (network, unpacking, scanning projects) runs on a worker thread; the UI polls its state.
+- Add tests to `tests/hub_tests.cpp` for logic; the UI is checked by running it.

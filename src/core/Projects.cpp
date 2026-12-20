@@ -1,0 +1,103 @@
+#include "Projects.h"
+
+#include <chrono>
+#include <cstring>
+#include <nlohmann/json.hpp>
+
+#include "Paths.h"
+
+namespace hub {
+namespace fs = std::filesystem;
+
+fs::path findProjectFile(const fs::path& folder) {
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator(folder, ec))
+        if (entry.path().extension() == ".meproject" && entry.is_regular_file(ec)) return entry.path();
+    return {};
+}
+
+namespace {
+std::time_t toTimeT(fs::file_time_type t) {
+    const auto sys = std::chrono::time_point_cast<std::chrono::system_clock::duration>(t - fs::file_time_type::clock::now() + std::chrono::system_clock::now());
+    return std::chrono::system_clock::to_time_t(sys);
+}
+
+// the newest file time under the folders a user edits (bounded: a huge project costs at most this many entries)
+std::time_t lastChange(const fs::path& root, const fs::path& projectFile) {
+    std::error_code ec;
+    fs::file_time_type newest = fs::last_write_time(projectFile, ec);
+    size_t budget = 20000;
+    for (const char* sub : {"Assets", "Scripts", "ProjectSettings", "Audio"}) {
+        for (auto it = fs::recursive_directory_iterator(root / sub, fs::directory_options::skip_permission_denied, ec);
+             !ec && it != fs::recursive_directory_iterator() && budget > 0; it.increment(ec), --budget) {
+            const std::string name = it->path().filename().string();
+            if (it->is_directory(ec) && (name == "bin" || name == "obj")) {
+                it.disable_recursion_pending();
+                continue;
+            }
+            const auto t = it->last_write_time(ec);
+            if (!ec && t > newest) newest = t;
+        }
+        ec.clear();
+    }
+    return toTimeT(newest);
+}
+}  // namespace
+
+ProjectInfo readProject(const std::string& folder) {
+    ProjectInfo p;
+    p.folder = folder;
+    const fs::path root = pathFromUtf8(folder);
+    p.name = pathToUtf8(root.filename());
+    std::error_code ec;
+    p.git = fs::exists(root / ".git", ec);
+    const fs::path file = findProjectFile(root);
+    if (file.empty()) return p;
+    std::string text;
+    if (!readTextFile(file, text)) return p;
+    const auto j = nlohmann::json::parse(text, nullptr, false);
+    if (!j.is_object()) return p;
+    p.exists = true;
+    p.name = j.value("name", pathToUtf8(file.stem()));
+    p.engineVersion = j.value("engineVersion", "");
+    p.modified = lastChange(root, file);
+    return p;
+}
+
+std::string formatTime(std::time_t t) {
+    if (t == 0) return {};
+    std::tm tm{};
+#ifdef _WIN32
+    localtime_s(&tm, &t);
+#else
+    localtime_r(&t, &tm);
+#endif
+    char buf[32];
+    std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", &tm);
+    return buf;
+}
+
+const char* gameTypeName(GameType type) {
+    switch (type) {
+        case GameType::Singleplayer: return "singleplayer";
+        case GameType::Both: return "both";
+        default: return "multiplayer";
+    }
+}
+
+bool validProjectName(const std::string& name) {
+    if (name.empty() || name == "." || name == ".." || name.back() == '.' || name.back() == ' ' || name.front() == ' ') return false;
+    for (unsigned char c : name)
+        if (c < 32 || std::strchr("<>:\"/\\|?*", c)) return false;
+    return true;
+}
+
+std::vector<std::string> openProjectArgs(const fs::path& folder) { return {"--project", pathToUtf8(folder)}; }
+
+std::vector<std::string> createProjectArgs(const fs::path& parent, const std::string& name, GameType type, bool git) {
+    std::vector<std::string> args = {"--create-project", pathToUtf8(parent), "--name", name, "--game-type", gameTypeName(type)};
+    if (git) args.push_back("--git");
+    return args;
+}
+
+}  // namespace hub

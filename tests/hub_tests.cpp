@@ -1,0 +1,332 @@
+// Tests of the hub's logic (no UI, no network: downloads use file:// URLs).
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "Engines.h"
+#include "Paths.h"
+#include "Process.h"
+#include "Projects.h"
+#include "Releases.h"
+#include "Settings.h"
+#include "Sha256.h"
+#include "Version.h"
+
+namespace fs = std::filesystem;
+using namespace hub;
+
+namespace {
+int g_checks = 0, g_failed = 0;
+#define CHECK(cond)                                                                \
+    do {                                                                           \
+        ++g_checks;                                                                \
+        if (!(cond)) {                                                             \
+            ++g_failed;                                                            \
+            std::printf("  FAILED: %s (%s:%d)\n", #cond, __FILE__, __LINE__);      \
+        }                                                                          \
+    } while (0)
+
+struct TestCase {
+    const char* name;
+    std::function<void()> run;
+};
+std::vector<TestCase>& tests() {
+    static std::vector<TestCase> t;
+    return t;
+}
+struct Register {
+    Register(const char* name, std::function<void()> fn) { tests().push_back({name, std::move(fn)}); }
+};
+#define TEST(name)                         \
+    static void name();                    \
+    static Register reg_##name(#name, name); \
+    static void name()
+
+void writeFile(const fs::path& p, const std::string& text) {
+    fs::create_directories(p.parent_path());
+    std::ofstream(p, std::ios::binary) << text;
+}
+
+struct TempDir {
+    fs::path path;
+    TempDir() {
+        static int n = 0;
+        path = fs::temp_directory_path() / ("hub-test-" + std::to_string(++n) + "-" + std::to_string(reinterpret_cast<uintptr_t>(this) & 0xffff));
+        fs::remove_all(path);
+        fs::create_directories(path);
+    }
+    ~TempDir() {
+        std::error_code ec;
+        fs::remove_all(path, ec);
+    }
+};
+
+std::string fileUrl(const fs::path& p) {
+    std::string s = pathToUtf8(fs::absolute(p));
+    for (char& c : s)
+        if (c == '\\') c = '/';
+    return s.front() == '/' ? "file://" + s : "file:///" + s;
+}
+
+// an engine folder as an archive holds it: core/include/me/core/EngineVersion.h + bin/editor
+void makeEngineFolder(const fs::path& root, const std::string& version, const char* editorDir = "bin") {
+    writeFile(root / "core/include/me/core/EngineVersion.h", "inline constexpr const char* kEngineVersion = \"" + version + "\";\n");
+    writeFile(root / editorDir / editorExeName(), "editor");
+}
+}  // namespace
+
+TEST(versions) {
+    CHECK(Version::parse("0.5.0").has_value());
+    CHECK(Version::parse("v1.2.3")->str() == "1.2.3");
+    CHECK(Version::parse("1.2.3-rc.1")->suffix == "rc.1");
+    CHECK(!Version::parse("1.2"));
+    CHECK(!Version::parse("hub-v0.1.0"));
+    CHECK(!Version::parse("1.2.3-"));
+    CHECK(versionLess("0.4.0", "0.5.0"));
+    CHECK(versionLess("0.9.0", "0.10.0"));
+    CHECK(versionLess("0.5.0-rc.1", "0.5.0"));
+    CHECK(!versionLess("0.5.0", "0.5.0"));
+    CHECK(versionLess("not a version", "0.1.0"));
+}
+
+TEST(sha256) {
+    CHECK(Sha256().hexDigest() == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    Sha256 a;
+    a.update("abc");
+    CHECK(a.hexDigest() == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    Sha256 b;  // fed in pieces across the 64-byte block boundary
+    const std::string s = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+    b.update(s.substr(0, 10));
+    b.update(s.substr(10));
+    CHECK(b.hexDigest() == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+    TempDir t;
+    writeFile(t.path / "a.txt", "abc");
+    CHECK(sha256File(t.path / "a.txt") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    CHECK(sha256File(t.path / "missing").empty());
+}
+
+TEST(parse_releases_order) {
+    std::string text;
+    readTextFile(fs::path(HUB_TEST_DATA) / "releases.json", text);
+    std::vector<EngineRelease> rel;
+    CHECK(parseReleases(text, "linux-x64", rel, nullptr));
+    if (rel.size() != 3) return;
+    CHECK(rel[0].version == "0.5.1-rc.1");
+    CHECK(rel[0].prerelease);
+    CHECK(!rel[0].archive);
+    CHECK(rel[1].version == "0.5.0");
+    CHECK(rel[1].title == "Multi Engine 0.5.0");
+    CHECK(rel[1].notes == "- Faster builds (#8)");
+    CHECK(rel[1].archive && rel[1].archive->name == "MultiEngine-0.5.0-linux-x64.tar.gz" && rel[1].archive->size == 900);
+    CHECK(rel[1].manifest.url == "https://example.com/m.json");
+    CHECK(rel[2].version == "0.4.0");
+    CHECK(!rel[2].archive);  // built for Windows only
+    std::vector<EngineRelease> win;
+    parseReleases(text, "windows-x64", win, nullptr);
+    CHECK(win.size() == 3 && win[2].archive && win[2].archive->url == "https://example.com/w4.zip");
+    std::string error;
+    CHECK(!parseReleases(R"({"message":"API rate limit exceeded"})", "linux-x64", rel, &error));
+    CHECK(error.find("rate limit") != std::string::npos);
+}
+
+TEST(parse_manifest) {
+    const std::string text = R"({"schema":1,"version":"0.5.0","tag":"v0.5.0","commit":"abc","packageAbi":14,
+        "assets":[{"platform":"windows-x64","file":"MultiEngine-0.5.0-windows-x64.zip","root":"MultiEngine-0.5.0-windows-x64","size":3,"sha256":"ff","editor":"bin/editor.exe"},
+                  {"platform":"linux-x64","file":"MultiEngine-0.5.0-linux-x64.tar.gz","size":4}],"future":"ignored"})";
+    ReleaseManifest m;
+    std::string error;
+    CHECK(parseManifest(text, m, &error));
+    CHECK(m.version == "0.5.0" && m.packageAbi == 14 && m.assets.size() == 2);
+    CHECK(m.find("windows-x64") && m.find("windows-x64")->editor == "bin/editor.exe");
+    CHECK(m.find("linux-x64") && m.find("linux-x64")->root == "MultiEngine-0.5.0-linux-x64");
+    CHECK(!m.find("macos-arm64"));
+    CHECK(!parseManifest(R"({"schema":2,"version":"1.0.0"})", m, &error));
+    CHECK(error.find("newer Multi Engine Hub") != std::string::npos);
+    CHECK(!parseManifest("not json", m, &error));
+}
+
+TEST(settings) {
+    TempDir t;
+    HubSettings s;
+    CHECK(s.engineRepo == kDefaultEngineRepo);
+    s.addProject(pathToUtf8(t.path / "a"));
+    s.addProject(pathToUtf8(t.path / "b"));
+    s.addProject(pathToUtf8(t.path / "a") + "/");  // the same folder again: to the front, once
+    CHECK(s.projects.size() == 2);
+    CHECK(s.projects[0] == normalizeFolder(pathToUtf8(t.path / "a")));
+    s.projectEngines[s.projects[0]] = "/engines/x";
+    s.addProject(s.projects[1]);  // opened again: to the front, its engine choice kept
+    CHECK(s.projectEngines.size() == 1);
+    s.addProject(s.projects[1]);
+    s.addLocalEngine(pathToUtf8(t.path / "engine"));
+    s.addLocalEngine(pathToUtf8(t.path / "engine"));
+    CHECK(s.localEngines.size() == 1);
+    s.githubToken = "tok";
+    s.showPrereleases = true;
+    CHECK(s.save(t.path / "settings.json"));
+    HubSettings l;
+    CHECK(l.load(t.path / "settings.json"));
+    CHECK(l.projects == s.projects && l.localEngines == s.localEngines && l.githubToken == "tok" && l.showPrereleases);
+    CHECK(l.projectEngines.size() == 1);
+    l.removeProject(s.projects[0]);
+    CHECK(l.projects.size() == 1 && l.projectEngines.empty());
+    CHECK(!l.load(t.path / "missing.json"));
+    writeFile(t.path / "editor.json", R"({"recentProjects":["D:/games/One","D:/games/Two"],"language":"pl"})");
+    const auto recent = readEditorRecentProjects(t.path / "editor.json");
+    CHECK(recent.size() == 2 && recent[1] == "D:/games/Two");
+    CHECK(readEditorRecentProjects(t.path / "none.json").empty());
+}
+
+TEST(projects) {
+    TempDir t;
+    const fs::path p = t.path / "MyGame";
+    writeFile(p / "MyGame.meproject", R"({"name":"My Game","engineVersion":"0.4.0","startupScene":""})");
+    writeFile(p / "Assets/Scenes/Main.scene", "{}");
+    fs::create_directories(p / ".git");
+    ProjectInfo info = readProject(pathToUtf8(p));
+    CHECK(info.exists && info.name == "My Game" && info.engineVersion == "0.4.0" && info.git);
+    CHECK(info.modified > 0);
+    CHECK(!formatTime(info.modified).empty());
+    ProjectInfo missing = readProject(pathToUtf8(t.path / "Gone"));
+    CHECK(!missing.exists && missing.name == "Gone");
+    CHECK(validProjectName("My Game 2"));
+    CHECK(!validProjectName(""));
+    CHECK(!validProjectName("a/b"));
+    CHECK(!validProjectName("x:"));
+    CHECK(!validProjectName("trailing."));
+    const auto args = createProjectArgs(t.path, "Space Game", GameType::Both, true);
+    CHECK(args.size() == 7 && args[0] == "--create-project" && args[3] == "Space Game" && args[5] == "both" && args[6] == "--git");
+    CHECK(openProjectArgs(p)[0] == "--project");
+}
+
+TEST(detect_engines) {
+    TempDir t;
+    makeEngineFolder(t.path / "installed", "0.5.0");
+    makeEngineFolder(t.path / "checkout", "0.6.0-dev", "build/Release/bin");
+    writeFile(t.path / "unbuilt/CMakeLists.txt", "project(MultiEngine VERSION 0.7.0 LANGUAGES C CXX)\n");
+    fs::create_directories(t.path / "empty");
+    auto a = detectEngine(t.path / "installed");
+    CHECK(a && a->version == "0.5.0" && a->editor == t.path / "installed/bin" / editorExeName());
+    auto b = detectEngine(t.path / "checkout");
+    CHECK(b && b->version == "0.6.0-dev" && b->hasEditor());
+    auto c = detectEngine(t.path / "unbuilt");
+    CHECK(c && c->version == "0.7.0" && !c->hasEditor());
+    CHECK(!detectEngine(t.path / "empty"));
+    CHECK(!detectEngine(t.path / "nothing"));
+
+    // installed releases are marked; a local folder of the same version comes second
+    const fs::path engines = t.path / "Engines";
+    makeEngineFolder(engines / "0.5.0", "0.5.0");
+    writeFile(engines / "0.5.0" / kInstallMarker, R"({"version":"0.5.0","editor":"bin/)" + std::string(editorExeName()) + R"("})");
+    makeEngineFolder(engines / "stray", "0.1.0");  // no marker: not one of ours
+    const auto all = allEngines(engines, {pathToUtf8(t.path / "installed"), pathToUtf8(t.path / "checkout"), pathToUtf8(t.path / "gone")});
+    CHECK(all.size() == 4);
+    const EngineInstall* e = findEngine(all, "0.5.0");
+    CHECK(e && e->source == EngineInstall::Source::Release && e->root == engines / "0.5.0");
+    CHECK(findEngine(all, "v0.6.0-dev") && findEngine(all, "0.6.0-dev")->source == EngineInstall::Source::Local);
+    CHECK(!findEngine(all, "0.9.0"));
+    CHECK(newestEngine(all) && newestEngine(all)->version == "0.6.0-dev");
+}
+
+TEST(install_release) {
+    TempDir t;
+    const std::string version = "0.9.0";
+    const std::string root = "MultiEngine-" + version + "-" + platformId();
+#ifdef _WIN32
+    const std::string file = root + ".zip";
+    const std::vector<std::string> packArgs = {"-a", "-c", "-f"};
+#else
+    const std::string file = root + ".tar.gz";
+    const std::vector<std::string> packArgs = {"-czf"};
+#endif
+    makeEngineFolder(t.path / "src" / root, version);
+    writeFile(t.path / "src" / root / "templates/project/AGENTS.md", "x");
+    fs::create_directories(t.path / "server");
+    std::vector<std::string> args = packArgs;
+    args.push_back(pathToUtf8(t.path / "server" / file));
+    args.insert(args.end(), {"-C", pathToUtf8(t.path / "src"), root});
+    std::string output;
+    CHECK(runAndWait(tarProgram(), args, {}, &output) == 0);
+    const fs::path archive = t.path / "server" / file;
+    CHECK(fs::exists(archive));
+
+    EngineRelease rel;
+    rel.version = version;
+    rel.tag = "v" + version;
+    rel.archive = ReleaseAsset{file, fileUrl(archive), fs::file_size(archive)};
+    ReleaseManifest m;
+    m.schema = 1;
+    m.version = version;
+    m.commit = "abc";
+    m.packageAbi = 14;
+    m.assets.push_back({platformId(), file, root, sha256File(archive), std::string("bin/") + editorExeName(), fs::file_size(archive)});
+
+    const fs::path engines = t.path / "Engines";
+    // a damaged download is refused
+    {
+        ReleaseManifest bad = m;
+        bad.assets[0].sha256 = std::string(64, '0');
+        JobStatus status;
+        std::string error;
+        CHECK(!installRelease(rel, bad, engines, t.path / "dl", status, &error));
+        CHECK(error.find("SHA-256") != std::string::npos);
+        CHECK(scanInstalled(engines).empty());
+    }
+    JobStatus status;
+    std::string error;
+    const bool ok = installRelease(rel, m, engines, t.path / "dl", status, &error);
+    if (!ok) std::printf("  install: %s\n", error.c_str());
+    CHECK(ok);
+    CHECK(status.fraction() == 1.0f);
+    const auto installed = scanInstalled(engines);
+    CHECK(installed.size() == 1);
+    if (installed.size() == 1) {
+        CHECK(installed[0].version == version && installed[0].commit == "abc" && installed[0].hasEditor());
+        CHECK(fs::exists(installed[0].root / "templates/project/AGENTS.md"));
+        // twice: refused
+        CHECK(!installRelease(rel, m, engines, t.path / "dl", status, &error));
+        CHECK(error.find("already installed") != std::string::npos);
+        CHECK(uninstallEngine(installed[0], engines, &error));
+        CHECK(scanInstalled(engines).empty());
+        CHECK(!fs::exists(engines / version));
+    }
+    CHECK(!fs::exists(t.path / "dl" / file));  // the archive is removed after installing
+    // a manifest without this platform
+    ReleaseManifest other = m;
+    other.assets[0].platform = "amiga-m68k";
+    CHECK(!installRelease(rel, other, engines, t.path / "dl", status, &error));
+    CHECK(error.find("no build for") != std::string::npos);
+    // a local engine is never deleted
+    EngineInstall local;
+    local.root = t.path / "src" / root;
+    CHECK(!uninstallEngine(local, engines, &error));
+    CHECK(fs::exists(local.root));
+}
+
+TEST(processes) {
+    CHECK(quoteWindowsArg("simple") == "simple");
+    CHECK(quoteWindowsArg("with space") == "\"with space\"");
+    CHECK(quoteWindowsArg("") == "\"\"");
+    CHECK(quoteWindowsArg(R"(C:\dir with space\)") == R"("C:\dir with space\\")");
+    CHECK(quoteWindowsArg(R"(say "hi")") == R"("say \"hi\"")");
+    CHECK(!tarProgram().empty());
+    std::string output, error;
+    CHECK(runAndWait(tarProgram(), {"--version"}, {}, &output, &error) == 0);
+    CHECK(!output.empty());
+    CHECK(runAndWait(fs::path("/definitely/not/here"), {}, {}, &output, &error) == -1);
+    CHECK(!error.empty());
+}
+
+int main() {
+    for (const TestCase& t : tests()) {
+        const int before = g_failed;
+        std::printf("[ RUN  ] %s\n", t.name);
+        t.run();
+        std::printf(g_failed == before ? "[  OK  ] %s\n" : "[ FAIL ] %s\n", t.name);
+    }
+    std::printf("%d checks, %d failed\n", g_checks, g_failed);
+    return g_failed == 0 ? 0 : 1;
+}

@@ -1,0 +1,4 @@
+#pragma once
+namespace hub {
+inline constexpr const char* kHubVersion = "@PROJECT_VERSION@";
+}

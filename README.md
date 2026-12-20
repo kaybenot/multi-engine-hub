@@ -1,3 +1,39 @@
 # Multi Engine Hub
 
-The launcher of [Multi Engine](https://github.com/kaybenot/multi-engine): engine versions from GitHub Releases and game projects opened with their engine version.
+The start point of [Multi Engine](https://github.com/kaybenot/multi-engine): installs engine versions side by side
+from the engine's GitHub Releases and opens every game project with the engine version it belongs to.
+
+![Projects](docs/images/projects.png)
+
+- **Projects**: your game projects with the engine version each was saved with. Click one to open it in the editor of
+  that version. A version that isn't installed can be installed from there, or the project opened with another
+  engine (the hub warns before an upgrade). New projects are made by the chosen engine's own editor, so the template
+  always matches the engine. Projects can also be added from a folder or cloned from git.
+- **Engines**: installed versions, the releases on GitHub with their changelogs, install / uninstall, and local engine
+  folders (an unpacked engine or a source checkout with a build, for working on the engine itself).
+- **Settings**: language (English, Polish), interface scale, where engines and new projects go, the engine
+  repository and an optional GitHub token.
+
+![Engines](docs/images/engines.png)
+
+## Download
+
+Get `MultiEngineHub.exe` (Windows) or `MultiEngineHub-linux-x64.tar.gz` from the
+[releases](https://github.com/kaybenot/multi-engine-hub/releases) and run it: nothing else is needed for the hub
+itself. The engine needs the .NET 8 SDK and a GPU with Vulkan 1.3.
+
+On the first start the hub takes over the list of recent projects from the editor.
+
+## Building
+
+```
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+ctest --test-dir build -C Release
+```
+
+Windows: Visual Studio 2022 or newer. Linux: a C++20 compiler, CMake, ninja and
+`libcurl4-openssl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols libegl-dev`.
+SDL3, Dear ImGui and nlohmann/json are downloaded by CMake. `-DHUB_BUILD_APP=OFF` builds only the logic and its tests.
+
+How it works: [design](docs/design.md). Working on the hub: [AGENTS.md](AGENTS.md).
