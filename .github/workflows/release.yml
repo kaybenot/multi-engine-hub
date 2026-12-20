@@ -1,0 +1,81 @@
+# Publishes the hub: builds Windows and Linux and makes the GitHub Release v<version> (version from CMakeLists.txt).
+# Run by hand (Actions > Release > Run workflow) after raising project(MultiEngineHub VERSION ...).
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: v
+        run: |
+          v=$(sed -n 's/^project(MultiEngineHub VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          [ -n "$v" ] || { echo "::error::no version in CMakeLists.txt"; exit 1; }
+          if git rev-parse "v$v" >/dev/null 2>&1; then echo "::error::v$v is already released: raise the version in CMakeLists.txt"; exit 1; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - os: windows-2025
+            asset: MultiEngineHub.exe
+          - os: ubuntu-24.04
+            asset: MultiEngineHub-linux-x64.tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libcurl4-openssl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols libegl-dev
+      - name: Build and test
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release; else cmake -S . -B build; fi
+          cmake --build build --config Release --parallel
+          ctest --test-dir build -C Release --output-on-failure
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p dist
+          if [ "$RUNNER_OS" = Linux ]; then
+            strip build/bin/MultiEngineHub
+            tar -C build/bin -czf dist/${{ matrix.asset }} MultiEngineHub
+          else
+            cp build/bin/Release/MultiEngineHub.exe dist/ 2>/dev/null || cp build/bin/MultiEngineHub.exe dist/
+          fi
+          ls -l dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.os }}
+          path: dist/*
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          path: dist
+          merge-multiple: true
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v${{ needs.version.outputs.version }}" dist/* --target "$GITHUB_SHA" \
+            --title "Multi Engine Hub ${{ needs.version.outputs.version }}" --generate-notes
