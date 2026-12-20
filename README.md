@@ -8,7 +8,8 @@ from the engine's GitHub Releases and opens every game project with the engine v
 - **Projects**: your game projects with the engine version each was saved with. Click one to open it in the editor of
   that version. A version that isn't installed can be installed from there, or the project opened with another
   engine (the hub warns before an upgrade). New projects are made by the chosen engine's own editor, so the template
-  always matches the engine. Projects can also be added from a folder or cloned from git.
+  always matches the engine. Projects can also be added from a folder or cloned from git, and deleted with their files (to the recycle bin, or
+  permanently).
 - **Engines**: installed versions, the releases on GitHub with their changelogs, install / uninstall, and local engine
   folders (an unpacked engine or a source checkout with a build, for working on the engine itself).
 - **Settings**: language (English, Polish), interface scale, where engines and new projects go, the engine

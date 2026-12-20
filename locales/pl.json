@@ -138,6 +138,7 @@
     "About": "O programie",
     "Multi Engine Hub {}": "Multi Engine Hub {}",
     "Open settings folder": "Otwórz folder ustawień",
-    "Open logs folder": "Otwórz folder logów"
+    "Open logs folder": "Otwórz folder logów",
+    "Delete permanently (skip the recycle bin)": "Usuń na zawsze (z pominięciem kosza)"
   }
 }

@@ -161,6 +161,7 @@ private:
     char cloneLocation_[1024] = "";
     std::string deleteFolder_, deleteName_;
     char deleteConfirm_[128] = "";
+    bool deletePermanently_ = false;  // skip the recycle bin
     ProjectInfo pending_;          // the project of the missing-engine / upgrade dialogs
     std::string pendingEngineRoot_;
     std::string messageTitle_, messageText_;

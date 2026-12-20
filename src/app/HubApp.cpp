@@ -661,6 +661,7 @@ void HubApp::drawProjects() {
                     deleteFolder_ = p.folder;
                     deleteName_ = p.name;
                     deleteConfirm_[0] = 0;
+                    deletePermanently_ = false;
                     openDelete_ = true;
                 }
                 ImGui::EndPopup();
@@ -843,8 +844,9 @@ void HubApp::drawDeleteDialog() {
     const fs::path folder = pathFromUtf8(deleteFolder_);
     ImGui::TextUnformatted(trf("Delete the project \"{}\" with all its files?", deleteName_).c_str());
     ImGui::TextDisabled("%s", deleteFolder_.c_str());
-    if (trashAvailable()) ImGui::TextDisabled("%s", tr("The whole folder goes to the recycle bin."));
-    else ImGui::TextColored(badColor(), "%s", tr("The whole folder will be deleted for good."));
+    if (trashAvailable()) ImGui::Checkbox(tr("Delete permanently (skip the recycle bin)"), &deletePermanently_);
+    if (!trashAvailable() || deletePermanently_) ImGui::TextColored(badColor(), "%s", tr("The whole folder will be deleted for good."));
+    else ImGui::TextDisabled("%s", tr("The whole folder goes to the recycle bin."));
     // never an engine (a project inside an engine folder is fine, the other way round not)
     bool holdsEngine = isInside(settings_.enginesFolder(), folder);
     for (const EngineInstall& e : engines_) holdsEngine = holdsEngine || isInside(e.root, folder);
@@ -861,7 +863,7 @@ void HubApp::drawDeleteDialog() {
     if (ImGui::Button(tr("Delete"), ImVec2(120, 0)) || (enter && valid)) {
         std::string error;
         if (findProjectFile(folder).empty()) showMessage(tr("Not deleted"), trf("{} is not a Multi Engine project (no .meproject).", deleteFolder_));
-        else if (moveToTrash(folder, &error)) {
+        else if (deletePermanently_ ? deletePermanently(folder, &error) : moveToTrash(folder, &error)) {
             settings_.removeProject(deleteFolder_);
             saveSettings();
             startProjectScan();
