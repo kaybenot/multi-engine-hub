@@ -46,6 +46,12 @@ had it in `Version.h`), else `CMakeLists.txt`; its editor from `bin/`, else `bui
 local folder of the same version: the release is used unless the project was opened with the local one ("Open with"),
 which the hub remembers per project.
 
+**Get source** (next to an installed release) is the way to change the engine: `git clone --branch v<version>` of the
+engine repository (Settings, default `kaybenot/multi-engine`) into `<folder>/multi-engine-<version>`, with the whole
+history so that a change can become a pull request, then added as a local engine. Release archives carry no source:
+games are written against the public API (C# with XML docs, the SDK headers, documentation, the editor's MCP tools),
+which is enough for game code, and a clone gives what a source zip would not (history, branches, pull requests).
+
 ## Projects
 
 The hub keeps a list of project folders (on the first start it takes the editor's `recentProjects`). It reads each

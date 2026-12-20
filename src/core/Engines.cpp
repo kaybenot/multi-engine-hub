@@ -265,4 +265,17 @@ bool uninstallEngine(const EngineInstall& engine, const fs::path& enginesDir, st
     return true;
 }
 
+std::string engineSourceUrl(const std::string& repo) {
+    return "https://github.com/" + repo + ".git";
+}
+
+std::string engineSourceFolderName(const std::string& version) {
+    return "multi-engine-" + version;
+}
+
+std::vector<std::string> engineSourceCloneArgs(const std::string& url, const std::string& version, const std::string& folder) {
+    // the whole history (not --depth 1): the clone is for changing the engine and making pull requests
+    return {"clone", "--branch", "v" + version, "--", url, folder};
+}
+
 }  // namespace hub

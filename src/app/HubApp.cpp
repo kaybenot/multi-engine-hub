@@ -271,10 +271,11 @@ void HubApp::pollInstall() {
     }
 }
 
-void HubApp::startClone(const std::string& url, const std::string& folder) {
+void HubApp::startClone(const std::string& url, const std::string& folder, const std::string& engineVersion) {
     auto job = std::make_shared<Clone>();
     job->url = url;
     job->folder = folder;
+    job->engineVersion = engineVersion;
     clone_ = job;
     spawn([job] {
         const fs::path git = findProgram("git");
@@ -285,9 +286,14 @@ void HubApp::startClone(const std::string& url, const std::string& folder) {
         }
         job->status.set(trf("Cloning {}", job->url));
         std::string output, error;
-        const int code = runAndWait(git, {"clone", "--", job->url, job->folder}, {}, &output, &error);
+        const std::vector<std::string> args = job->engineVersion.empty() ? std::vector<std::string>{"clone", "--", job->url, job->folder}
+                                                                         : engineSourceCloneArgs(job->url, job->engineVersion, job->folder);
+        const int code = runAndWait(git, args, {}, &output, &error);
         if (code != 0) {
             job->error = !error.empty() ? error : output;
+        } else if (!job->engineVersion.empty()) {
+            if (detectEngine(pathFromUtf8(job->folder))) job->ok = true;
+            else job->error = tr("The repository was cloned, but it is not a Multi Engine source folder.");
         } else if (findProjectFile(pathFromUtf8(job->folder)).empty()) {
             job->error = tr("The repository was cloned, but it has no .meproject file at its top: it is not a Multi Engine project.");
         } else {
@@ -303,6 +309,13 @@ void HubApp::pollClone() {
     clone_.reset();
     if (!job->ok) {
         showMessage(tr("Clone failed"), job->error);
+        return;
+    }
+    if (!job->engineVersion.empty()) {
+        settings_.addLocalEngine(job->folder);
+        saveSettings();
+        refreshEngines();
+        toast(trf("The source of Multi Engine {} is in {}: build it (build.bat) to use its editor.", job->engineVersion, job->folder));
         return;
     }
     settings_.addProject(job->folder);
@@ -517,6 +530,7 @@ void HubApp::draw() {
 
     drawNewProjectDialog();
     drawCloneDialog();
+    drawSourceDialog();
     drawDeleteDialog();
     drawMissingEngineDialog();
     drawUpgradeDialog();
@@ -833,6 +847,39 @@ void HubApp::drawCloneDialog() {
     ImGui::EndPopup();
 }
 
+void HubApp::drawSourceDialog() {
+    const char* id = "###source";
+    if (openSource_) {
+        ImGui::OpenPopup(id);
+        openSource_ = false;
+    }
+    centerNextWindow();
+    ImGui::SetNextWindowSize(ImVec2(560 * ImGui::GetStyle().FontSizeBase / 16.0f, 0));
+    if (!ImGui::BeginPopupModal((trf("Get the source of Multi Engine {}", sourceVersion_) + id).c_str(), nullptr, ImGuiWindowFlags_NoResize)) return;
+    const std::string url = engineSourceUrl(settings_.engineRepo);
+    ImGui::TextWrapped("%s", trf("A git clone of {} at the tag v{}, with the whole history.", url, sourceVersion_).c_str());
+    ImGui::Spacing();
+    ImGui::TextUnformatted(tr("Into the folder"));
+    ImGui::SetNextItemWidth(-ImGui::CalcTextSize(tr("Browse...")).x - ImGui::GetStyle().FramePadding.x * 2 - ImGui::GetStyle().ItemSpacing.x);
+    ImGui::InputText("##location", cloneLocation_, sizeof(cloneLocation_));
+    ImGui::SameLine();
+    if (ImGui::Button(tr("Browse..."))) browseFolder(kBrowseCloneLocation);
+    const bool valid = cloneLocation_[0] != 0;
+    const std::string folder = valid ? pathToUtf8(pathFromUtf8(cloneLocation_) / pathFromUtf8(engineSourceFolderName(sourceVersion_))) : std::string();
+    if (valid) ImGui::TextDisabled("%s", folder.c_str());
+    hint(tr("It is added as a local engine. Build it (build.bat) to use its editor, and create a branch for your change."));
+    ImGui::Spacing();
+    ImGui::BeginDisabled(!valid);
+    if (primaryButton(tr("Clone"), ImVec2(120, 0))) {
+        startClone(url, folder, sourceVersion_);
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button(tr("Cancel"), ImVec2(120, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
 void HubApp::drawDeleteDialog() {
     const char* id = "###delete";
     if (openDelete_) {
@@ -998,10 +1045,10 @@ void HubApp::drawEngines() {
     std::string removeLocal;
     if (engines_.empty()) hint(tr("No engines yet: install one below."));
     else if (ImGui::BeginTable("installed", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_PadOuterX)) {
-        ImGui::TableSetupColumn(tr("Version"), ImGuiTableColumnFlags_WidthStretch, 0.15f);
-        ImGui::TableSetupColumn(tr("Source"), ImGuiTableColumnFlags_WidthStretch, 0.17f);
-        ImGui::TableSetupColumn(tr("Folder"), ImGuiTableColumnFlags_WidthStretch, 0.48f);
-        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch, 0.2f);
+        ImGui::TableSetupColumn(tr("Version"), ImGuiTableColumnFlags_WidthStretch, 0.11f);
+        ImGui::TableSetupColumn(tr("Source"), ImGuiTableColumnFlags_WidthStretch, 0.14f);
+        ImGui::TableSetupColumn(tr("Folder"), ImGuiTableColumnFlags_WidthStretch, 0.43f);
+        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch, 0.32f);
         ImGui::TableHeadersRow();
         for (const EngineInstall& e : engines_) {
             ImGui::PushID(pathToUtf8(e.root).c_str());
@@ -1021,6 +1068,17 @@ void HubApp::drawEngines() {
             ImGui::TableNextColumn();
             if (ImGui::SmallButton(tr("Show"))) revealInFileManager(e.root);
             ImGui::SameLine();
+            if (e.source == EngineInstall::Source::Release && !e.version.empty()) {
+                ImGui::BeginDisabled(clone_ != nullptr);
+                if (ImGui::SmallButton(tr("Get source"))) {
+                    sourceVersion_ = e.version;
+                    copyTo(cloneLocation_, sizeof(cloneLocation_), settings_.projectsLocation);
+                    openSource_ = true;
+                }
+                ImGui::EndDisabled();
+                ImGui::SetItemTooltip("%s", tr("Clone the engine's repository at this version's tag, to change the engine itself."));
+                ImGui::SameLine();
+            }
             if (e.source == EngineInstall::Source::Release) {
                 const bool inUse = std::any_of(launched_.begin(), launched_.end(), [&](const Launched& l) { return l.engine == pathToUtf8(e.root); });
                 ImGui::BeginDisabled(inUse);
@@ -1045,6 +1103,11 @@ void HubApp::drawEngines() {
         settings_.removeLocalEngine(removeLocal);
         saveSettings();
         refreshEngines();
+    }
+
+    if (clone_ && !clone_->engineVersion.empty()) {
+        ImGui::Spacing();
+        ImGui::TextDisabled("%s", clone_->status.stage().c_str());
     }
 
     // ---- install in progress

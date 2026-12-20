@@ -139,6 +139,13 @@
     "Multi Engine Hub {}": "Multi Engine Hub {}",
     "Open settings folder": "Otwórz folder ustawień",
     "Open logs folder": "Otwórz folder logów",
-    "Delete permanently (skip the recycle bin)": "Usuń na zawsze (z pominięciem kosza)"
+    "Delete permanently (skip the recycle bin)": "Usuń na zawsze (z pominięciem kosza)",
+    "A git clone of {} at the tag v{}, with the whole history.": "Klon gita z {} na tagu v{}, z całą historią.",
+    "Clone the engine's repository at this version's tag, to change the engine itself.": "Klonuje repozytorium silnika na tagu tej wersji, żeby zmieniać sam silnik.",
+    "Get source": "Pobierz źródła",
+    "Get the source of Multi Engine {}": "Pobierz źródła Multi Engine {}",
+    "It is added as a local engine. Build it (build.bat) to use its editor, and create a branch for your change.": "Zostanie dodany jako lokalny silnik. Zbuduj go (build.bat), żeby używać jego edytora, i załóż gałąź na swoją zmianę.",
+    "The repository was cloned, but it is not a Multi Engine source folder.": "Repozytorium zostało sklonowane, ale to nie są źródła Multi Engine.",
+    "The source of Multi Engine {} is in {}: build it (build.bat) to use its editor.": "Źródła Multi Engine {} są w {}: zbuduj je (build.bat), żeby używać ich edytora."
   }
 }

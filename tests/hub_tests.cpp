@@ -319,6 +319,39 @@ TEST(delete_permanently) {
     CHECK(fs::exists(t.path));
 }
 
+TEST(engine_source) {
+    CHECK(engineSourceUrl("kaybenot/multi-engine") == "https://github.com/kaybenot/multi-engine.git");
+    CHECK(engineSourceFolderName("0.5.0") == "multi-engine-0.5.0");
+    const auto args = engineSourceCloneArgs("URL", "0.5.0", "DIR");
+    CHECK((args == std::vector<std::string>{"clone", "--branch", "v0.5.0", "--", "URL", "DIR"}));
+
+    // a real clone of a tagged engine repository (skipped without git)
+    const fs::path git = findProgram("git");
+    if (git.empty()) return;
+    TempDir t;
+    const fs::path repo = t.path / "engine";
+    makeEngineFolder(repo, "0.5.0");
+    fs::remove_all(repo / "bin");
+    std::string output, error;
+    const std::string r = pathToUtf8(repo);
+    const std::vector<std::string> id = {"-C", r, "-c", "user.name=t", "-c", "user.email=t@example.com"};
+    auto gitIn = [&](std::vector<std::string> more) {
+        std::vector<std::string> a = id;
+        a.insert(a.end(), more.begin(), more.end());
+        return runAndWait(git, a, {}, &output, &error);
+    };
+    CHECK(runAndWait(git, {"init", "-q", r}, {}, &output, &error) == 0);
+    CHECK(gitIn({"add", "-A"}) == 0);
+    CHECK(gitIn({"commit", "-q", "-m", "0.5.0"}) == 0);
+    CHECK(gitIn({"tag", "v0.5.0"}) == 0);
+    writeFile(repo / "core/include/me/core/EngineVersion.h", "inline constexpr const char* kEngineVersion = \"0.6.0\";\n");
+    CHECK(gitIn({"commit", "-q", "-am", "0.6.0"}) == 0);
+    const fs::path clone = t.path / engineSourceFolderName("0.5.0");
+    CHECK(runAndWait(git, engineSourceCloneArgs(r, "0.5.0", pathToUtf8(clone)), {}, &output, &error) == 0);
+    auto e = detectEngine(clone);
+    CHECK(e && e->version == "0.5.0" && !e->hasEditor());
+}
+
 TEST(processes) {
     CHECK(quoteWindowsArg("simple") == "simple");
     CHECK(quoteWindowsArg("with space") == "\"with space\"");
