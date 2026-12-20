@@ -46,6 +46,12 @@ bool installRelease(const EngineRelease& release, const ReleaseManifest& manifes
 // Removes an installed release (never a local folder).
 bool uninstallEngine(const EngineInstall& engine, const std::filesystem::path& enginesDir, std::string* error);
 
+// An engine's source, to change the engine itself: a git clone of the engine repository at the release's tag.
+// The clone is then added as a local engine (it has no editor until it is built).
+std::string engineSourceUrl(const std::string& repo);                // "owner/name" -> https://github.com/owner/name.git
+std::string engineSourceFolderName(const std::string& version);      // "multi-engine-0.5.0"
+std::vector<std::string> engineSourceCloneArgs(const std::string& url, const std::string& version, const std::string& folder);
+
 // The archive tool: the system's tar (bsdtar on Windows 10+, which also reads .zip).
 std::filesystem::path tarProgram();
 

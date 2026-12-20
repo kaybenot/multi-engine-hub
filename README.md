@@ -11,7 +11,8 @@ from the engine's GitHub Releases and opens every game project with the engine v
   always matches the engine. Projects can also be added from a folder or cloned from git, and deleted with their files (to the recycle bin, or
   permanently).
 - **Engines**: installed versions, the releases on GitHub with their changelogs, install / uninstall, and local engine
-  folders (an unpacked engine or a source checkout with a build, for working on the engine itself).
+  folders (an unpacked engine or a source checkout with a build, for working on the engine itself). **Get source**
+  next to an installed version clones the engine repository at that version's tag and adds it as a local engine.
 - **Settings**: language (English, Polish), interface scale, where engines and new projects go, the engine
   repository and an optional GitHub token.
 

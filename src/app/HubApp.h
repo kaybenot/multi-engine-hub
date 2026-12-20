@@ -56,6 +56,7 @@ private:
     };
     struct Clone {
         std::string url, folder;
+        std::string engineVersion;  // set when this is an engine's source (else a project)
         JobStatus status;
         std::atomic<bool> finished{false};
         bool ok = false;
@@ -82,6 +83,7 @@ private:
     void drawSettings();
     void drawNewProjectDialog();
     void drawCloneDialog();
+    void drawSourceDialog();
     void drawDeleteDialog();
     void drawMissingEngineDialog();
     void drawUpgradeDialog();
@@ -99,7 +101,7 @@ private:
     void launchEditor(const EngineInstall& engine, const std::string& projectFolder);
     void startInstall(const EngineRelease& release, const std::string& openAfter = {});
     void pollInstall();
-    void startClone(const std::string& url, const std::string& folder);
+    void startClone(const std::string& url, const std::string& folder, const std::string& engineVersion = {});
     void pollClone();
     void pollCreating();
     void pollLaunched();
@@ -150,7 +152,8 @@ private:
     void reapWorkers();
 
     // dialogs
-    bool openNewProject_ = false, openClone_ = false, openDelete_ = false, openMissing_ = false, openUpgrade_ = false, openMessage_ = false;
+    bool openNewProject_ = false, openClone_ = false, openDelete_ = false, openMissing_ = false, openUpgrade_ = false, openMessage_ = false, openSource_ = false;
+    std::string sourceVersion_;  // the engine version whose source the source dialog clones
     char newName_[128] = "";
     char newLocation_[1024] = "";
     int newEngine_ = 0;

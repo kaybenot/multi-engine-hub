@@ -3,7 +3,7 @@ if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 # The hub's own version (its releases are tagged hub-v<version>, independent of engine versions).
-project(MultiEngineHub VERSION 0.1.1 LANGUAGES C CXX)
+project(MultiEngineHub VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
