@@ -13,8 +13,11 @@ from the engine's GitHub Releases and opens every game project with the engine v
 - **Engines**: installed versions, the releases on GitHub with their changelogs, install / uninstall, and local engine
   folders (an unpacked engine or a source checkout with a build, for working on the engine itself). **Get source**
   next to an installed version clones the engine repository at that version's tag and adds it as a local engine.
+- **Packages**: the engine's free package registry (packages in their own GitHub repositories), with search,
+  categories, which version fits your engines, and links to each package's manual and repository. Packages are
+  installed into a project in the editor's Package Manager.
 - **Settings**: language (English, Polish), interface scale, where engines and new projects go, the engine
-  repository and an optional GitHub token.
+  repository, an optional GitHub token and the package registry.
 
 ![Engines](docs/images/engines.png)
 
@@ -44,3 +47,8 @@ macOS (Apple Silicon, macOS 14+): the Xcode command line tools and CMake; the bu
 SDL3, Dear ImGui and nlohmann/json are downloaded by CMake. `-DHUB_BUILD_APP=OFF` builds only the logic and its tests.
 
 How it works: [design](docs/design.md). Working on the hub: [AGENTS.md](AGENTS.md).
+
+## License
+
+[MIT](LICENSE). The libraries built into the hub (SDL, Dear ImGui, nlohmann/json) are listed with their licenses in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

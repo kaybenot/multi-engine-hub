@@ -67,6 +67,17 @@ New projects are made by the engine itself: `<editor> --create-project <parent> 
 [--git]` (engine 0.4.0 and newer) copies that version's template and opens it. The hub waits until the
 `.meproject` appears, or reports the editor's log when it ends without one.
 
+## Packages
+
+The Packages page lists the engine's package registry: `index.json` in the GitHub repository
+`kaybenot/multi-engine-packages` (Settings > Package registry for another one), the format described in
+`docs/design/package-registry.md` of the engine repository. The hub reads `id`, `displayName`, `description`, `author`,
+`category`, `license`, `keywords`, `repository`, `documentation`, `publicKey` and each version's `version` and `engine`
+(a range such as `^0.5.0`, matched the engine's way against every installed engine), and older indexes that list a
+`git` repository. It only shows the list and opens a package's manual or repository (https links only); installing,
+the download's SHA-256 and the publisher's signature are the editor's job, because a package goes into one project.
+`ME_HUB_REGISTRY_FILE` reads a saved index instead (screenshots, tests).
+
 ## Stack
 
 C++20, SDL3 and Dear ImGui with SDL's 2D renderer: the editor's stack and look (its "Multi" theme), and one

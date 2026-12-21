@@ -128,6 +128,7 @@ void HubApp::init(SDL_Window* window) {
     copyTo(repoEdit_, sizeof(repoEdit_), settings_.engineRepo);
     copyTo(enginesDirEdit_, sizeof(enginesDirEdit_), settings_.enginesDir);
     copyTo(projectsLocationEdit_, sizeof(projectsLocationEdit_), settings_.projectsLocation);
+    copyTo(registryEdit_, sizeof(registryEdit_), settings_.packageRegistry);
     if (firstStart) saveSettings();
     refreshEngines();
     startProjectScan();
@@ -135,7 +136,7 @@ void HubApp::init(SDL_Window* window) {
 }
 
 bool HubApp::busy() const {
-    return fetch_ || scan_ || install_ || clone_ || creating_ || ImGui::GetTime() - toastAt_ < 5.0;
+    return fetch_ || packageFetch_ || scan_ || install_ || clone_ || creating_ || ImGui::GetTime() - toastAt_ < 5.0;
 }
 
 void HubApp::onFocusGained() {
@@ -145,6 +146,7 @@ void HubApp::onFocusGained() {
 
 void HubApp::showPage(const std::string& name) {
     if (name == "engines") page_ = Page::Engines;
+    else if (name == "packages") page_ = Page::Packages;
     else if (name == "settings") page_ = Page::Settings;
     else page_ = Page::Projects;
 }
@@ -196,6 +198,44 @@ void HubApp::pollReleaseFetch() {
     releasesLoaded_ = true;
     releasesFetchedAt_ = ImGui::GetTime();
     fetch_.reset();
+}
+
+std::string HubApp::registryUrl() const {
+    return settings_.packageRegistry.empty() ? std::string(kDefaultPackageRegistry) : settings_.packageRegistry;
+}
+
+void HubApp::startPackageFetch() {
+    if (packageFetch_) return;
+    auto f = std::make_shared<PackageFetch>();
+    packageFetch_ = f;
+    // ME_HUB_REGISTRY_FILE: a saved index.json instead of the registry (tests, screenshots)
+    const char* fixture = std::getenv("ME_HUB_REGISTRY_FILE");
+    const std::string fixtureFile = fixture ? fixture : "", url = registryUrl();
+    spawn([f, url, fixtureFile] {
+        std::vector<RegistryPackage> list;
+        std::string error;
+        if (fixtureFile.empty()) {
+            fetchPackageIndex(url, list, &error);
+        } else {
+            std::string text;
+            if (!readTextFile(pathFromUtf8(fixtureFile), text)) error = "cannot read " + fixtureFile;
+            else parsePackageIndex(text, list, &error);
+        }
+        std::lock_guard lock(f->mutex);
+        f->packages = std::move(list);
+        f->error = std::move(error);
+        f->done = true;
+    });
+}
+
+void HubApp::pollPackageFetch() {
+    if (!packageFetch_) return;
+    std::lock_guard lock(packageFetch_->mutex);
+    if (!packageFetch_->done) return;
+    packagesError_ = packageFetch_->error;
+    if (packagesError_.empty()) packages_ = std::move(packageFetch_->packages);
+    packagesLoaded_ = true;
+    packageFetch_.reset();
 }
 
 void HubApp::startProjectScan() {
@@ -499,6 +539,7 @@ void HubApp::launchEditor(const EngineInstall& engine, const std::string& projec
 
 void HubApp::draw() {
     pollReleaseFetch();
+    pollPackageFetch();
     pollProjectScan();
     pollInstall();
     pollClone();
@@ -523,6 +564,7 @@ void HubApp::draw() {
     switch (page_) {
         case Page::Projects: drawProjects(); break;
         case Page::Engines: drawEngines(); break;
+        case Page::Packages: drawPackages(); break;
         case Page::Settings: drawSettings(); break;
     }
     ImGui::EndChild();
@@ -553,7 +595,7 @@ void HubApp::drawSidebar(float width) {
         Page page;
         const char* label;
     };
-    const Item items[] = {{Page::Projects, tr("Projects")}, {Page::Engines, tr("Engines")}, {Page::Settings, tr("Settings")}};
+    const Item items[] = {{Page::Projects, tr("Projects")}, {Page::Engines, tr("Engines")}, {Page::Packages, tr("Packages")}, {Page::Settings, tr("Settings")}};
     const float h = ImGui::GetFrameHeight() * 1.35f;
     for (const Item& it : items) {
         const bool selected = page_ == it.page;
@@ -1175,6 +1217,106 @@ void HubApp::drawEngines() {
 
 // ============================================================================ Settings
 
+void HubApp::drawPackages() {
+    heading(tr("Packages"));
+    hint(tr("Free packages from the engine's package registry, each in its own repository. Install them into a project in the editor: Window > Package Manager > Registry."));
+    ImGui::Spacing();
+    if (!packagesLoaded_ && !packageFetch_) startPackageFetch();
+    ImGui::SetNextItemWidth(320);
+    ImGui::InputTextWithHint("##pkgfilter", tr("Search"), packageFilter_, sizeof(packageFilter_));
+    ImGui::SameLine();
+    std::vector<std::string> categories;
+    for (const RegistryPackage& p : packages_)
+        if (std::find(categories.begin(), categories.end(), p.category) == categories.end()) categories.push_back(p.category);
+    std::sort(categories.begin(), categories.end());
+    ImGui::SetNextItemWidth(200);
+    if (ImGui::BeginCombo("##pkgcategory", packageCategory_.empty() ? tr("All categories") : packageCategory_.c_str())) {
+        if (ImGui::Selectable(tr("All categories"), packageCategory_.empty())) packageCategory_.clear();
+        for (const std::string& c : categories)
+            if (ImGui::Selectable(c.c_str(), c == packageCategory_)) packageCategory_ = c;
+        ImGui::EndCombo();
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(packageFetch_ != nullptr);
+    if (ImGui::Button(tr("Refresh"))) startPackageFetch();
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button(tr("Publish a package..."))) {
+        std::string page = registryUrl();
+        // https://raw.githubusercontent.com/<owner>/<repo>/<branch>/index.json -> the repository's page
+        const std::string raw = "https://raw.githubusercontent.com/";
+        if (page.starts_with(raw)) {
+            const std::string rest = page.substr(raw.size());
+            const size_t a = rest.find('/'), b = a == std::string::npos ? a : rest.find('/', a + 1);
+            if (b != std::string::npos) page = "https://github.com/" + rest.substr(0, b) + "#adding-a-package";
+        }
+        SDL_OpenURL(page.c_str());
+    }
+    ImGui::Spacing();
+
+    if (packageFetch_ && packages_.empty()) {
+        ImGui::TextDisabled("%s", tr("Loading the package registry..."));
+        return;
+    }
+    if (!packagesError_.empty()) {
+        ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), "%s", trf("Cannot read the package registry: {}", packagesError_).c_str());
+        return;
+    }
+    if (packagesLoaded_ && packages_.empty()) {
+        hint(tr("The registry has no packages yet."));
+        return;
+    }
+
+    std::vector<std::string> engineVersions;
+    for (const EngineInstall& e : engines_)
+        if (!e.version.empty()) engineVersions.push_back(e.version);
+    const std::string filter = lower(packageFilter_);
+    auto hit = [&](const std::string& text) { return lower(text).find(filter) != std::string::npos; };
+    if (ImGui::BeginTable("packages", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_PadOuterX)) {
+        ImGui::TableSetupColumn(tr("Package"), ImGuiTableColumnFlags_WidthStretch, 0.52f);
+        ImGui::TableSetupColumn(tr("Version"), ImGuiTableColumnFlags_WidthStretch, 0.16f);
+        ImGui::TableSetupColumn(tr("Author"), ImGuiTableColumnFlags_WidthStretch, 0.14f);
+        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch, 0.18f);
+        ImGui::TableHeadersRow();
+        for (const RegistryPackage& p : packages_) {
+            if (!packageCategory_.empty() && p.category != packageCategory_) continue;
+            bool match = filter.empty() || hit(p.id) || hit(p.displayName) || hit(p.description);
+            for (const std::string& k : p.keywords) match = match || hit(k);
+            if (!match) continue;
+            ImGui::PushID(p.id.c_str());
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(p.displayName.c_str());
+            ImGui::SameLine();
+            ImGui::TextDisabled("%s", p.id.c_str());
+            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+            ImGui::TextWrapped("%s", p.description.c_str());
+            ImGui::PopStyleColor();
+            ImGui::TableNextColumn();
+            const PackageVersion* fits = p.newestFor(engineVersions);
+            const PackageVersion& newest = p.versions.front();
+            ImGui::TextUnformatted(newest.version.c_str());
+            if (!newest.engine.empty()) ImGui::TextDisabled("%s", trf("engine {}", newest.engine).c_str());
+            if (!engineVersions.empty() && !fits) ImGui::TextColored(ImVec4(1, 0.8f, 0.35f, 1), "%s", tr("not for your engines"));
+            else if (fits && fits != &newest) ImGui::TextColored(ImVec4(1, 0.8f, 0.35f, 1), "%s", trf("{} for your engines", fits->version).c_str());
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(p.author.c_str());
+            if (!p.license.empty()) ImGui::TextDisabled("%s", p.license.c_str());
+            if (!p.publicKey.empty()) {
+                ImGui::TextColored(ImVec4(0.45f, 0.9f, 0.45f, 1), "%s", tr("signed"));
+                ImGui::SetItemTooltip("%s", p.publicKey.c_str());
+            }
+            ImGui::TableNextColumn();
+            const std::string docs = p.documentation.empty() ? p.repository : p.documentation;
+            // only web pages: a registry is someone else's file
+            if (docs.starts_with("https://") && ImGui::TextLink(tr("Documentation"))) SDL_OpenURL(docs.c_str());
+            if (p.repository.starts_with("https://") && ImGui::TextLink(tr("Repository"))) SDL_OpenURL(p.repository.c_str());
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+}
+
 void HubApp::drawSettings() {
     heading(tr("Settings"));
     ImGui::Spacing();
@@ -1257,6 +1399,19 @@ void HubApp::drawSettings() {
     }
     ImGui::SetCursorPosX(labelW);
     hint(tr("Only needed when GitHub's limit of 60 requests an hour is reached, or for a private repository. Kept in plain text in the hub's settings file."));
+
+    ImGui::SeparatorText(tr("Packages"));
+    label(tr("Package registry"));
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputTextWithHint("##registry", kDefaultPackageRegistry, registryEdit_, sizeof(registryEdit_));
+    if (ImGui::IsItemDeactivatedAfterEdit() && settings_.packageRegistry != registryEdit_) {
+        settings_.packageRegistry = registryEdit_;
+        saveSettings();
+        packages_.clear();
+        packagesLoaded_ = false;
+    }
+    ImGui::SetCursorPosX(labelW);
+    hint(tr("The index.json of a package registry. Empty: the engine's public registry. Projects choose their own in the editor's Package Manager."));
 
     ImGui::SeparatorText(tr("About"));
     ImGui::TextUnformatted(trf("Multi Engine Hub {}", kHubVersion).c_str());

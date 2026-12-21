@@ -7,7 +7,7 @@ endif()
 if(APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Oldest macOS the hub runs on")
 endif()
-project(MultiEngineHub VERSION 0.2.0 LANGUAGES C CXX)
+project(MultiEngineHub VERSION 0.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -34,6 +34,7 @@ add_library(hub_core STATIC
     src/core/Paths.cpp
     src/core/Process.cpp
     src/core/Projects.cpp
+    src/core/Packages.cpp
     src/core/Releases.cpp
     src/core/Settings.cpp
     src/core/Sha256.cpp

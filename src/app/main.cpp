@@ -1,5 +1,5 @@
 // Multi Engine Hub: installs engine versions from GitHub Releases and opens each game project with its engine.
-//   MultiEngineHub [--page projects|engines|settings] [--screenshot <file.bmp> [--frames N]]
+//   MultiEngineHub [--page projects|engines|packages|settings] [--screenshot <file.bmp> [--frames N]]
 //   --screenshot: draws N frames (default 90), saves the window as a BMP and quits (documentation, checks in CI)
 #include <cmath>
 #include <cstdio>

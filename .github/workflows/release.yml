@@ -59,8 +59,11 @@ jobs:
           mkdir -p dist
           if [ "$RUNNER_OS" = Linux ]; then
             strip build/bin/MultiEngineHub
-            tar -C build/bin -czf dist/${{ matrix.asset }} MultiEngineHub
+            cp LICENSE THIRD_PARTY_NOTICES.md build/bin/
+            tar -C build/bin -czf dist/${{ matrix.asset }} MultiEngineHub LICENSE THIRD_PARTY_NOTICES.md
           elif [ "$RUNNER_OS" = macOS ]; then
+            mkdir -p build/bin/MultiEngineHub.app/Contents/Resources
+            cp LICENSE THIRD_PARTY_NOTICES.md build/bin/MultiEngineHub.app/Contents/Resources/
             codesign --force --deep --sign - build/bin/MultiEngineHub.app
             ditto -c -k --keepParent build/bin/MultiEngineHub.app dist/${{ matrix.asset }}
           else
@@ -81,6 +84,8 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: License files next to the executables
+        run: cp LICENSE THIRD_PARTY_NOTICES.md dist/
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -14,6 +14,7 @@ struct HubSettings {
     std::string enginesDir;                 // empty: defaultEnginesDir()
     std::string engineRepo;                 // "owner/name" of the engine's GitHub repository
     std::string githubToken;                // optional: raises GitHub's rate limit, reaches a private repository
+    std::string packageRegistry;            // URL of the package registry's index.json; empty: kDefaultPackageRegistry
     std::string projectsLocation;           // the default parent folder of new projects
     bool showPrereleases = false;
     bool editorProjectsImported = false;    // the editor's recent projects were taken over once

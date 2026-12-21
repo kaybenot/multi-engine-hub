@@ -146,6 +146,23 @@
     "Get the source of Multi Engine {}": "Pobierz źródła Multi Engine {}",
     "It is added as a local engine. Build it (build.bat) to use its editor, and create a branch for your change.": "Zostanie dodany jako lokalny silnik. Zbuduj go (build.bat), żeby używać jego edytora, i załóż gałąź na swoją zmianę.",
     "The repository was cloned, but it is not a Multi Engine source folder.": "Repozytorium zostało sklonowane, ale to nie są źródła Multi Engine.",
-    "The source of Multi Engine {} is in {}: build it (build.bat) to use its editor.": "Źródła Multi Engine {} są w {}: zbuduj je (build.bat), żeby używać ich edytora."
+    "The source of Multi Engine {} is in {}: build it (build.bat) to use its editor.": "Źródła Multi Engine {} są w {}: zbuduj je (build.bat), żeby używać ich edytora.",
+    "All categories": "Wszystkie kategorie",
+    "Author": "Autor",
+    "Cannot read the package registry: {}": "Nie można odczytać rejestru paczek: {}",
+    "Documentation": "Dokumentacja",
+    "Free packages from the engine's package registry, each in its own repository. Install them into a project in the editor: Window > Package Manager > Registry.": "Darmowe paczki z rejestru paczek silnika, każda we własnym repozytorium. Instaluje się je do projektu w edytorze: Window > Package Manager > Registry.",
+    "Loading the package registry...": "Wczytywanie rejestru paczek...",
+    "Package": "Paczka",
+    "Package registry": "Rejestr paczek",
+    "Packages": "Paczki",
+    "Publish a package...": "Opublikuj paczkę...",
+    "Repository": "Repozytorium",
+    "The index.json of a package registry. Empty: the engine's public registry. Projects choose their own in the editor's Package Manager.": "index.json rejestru paczek. Puste: publiczny rejestr silnika. Projekty wybierają własny w Package Managerze edytora.",
+    "The registry has no packages yet.": "Rejestr nie ma jeszcze paczek.",
+    "engine {}": "silnik {}",
+    "not for your engines": "nie dla twoich silników",
+    "signed": "podpisana",
+    "{} for your engines": "{} dla twoich silników"
   }
 }
