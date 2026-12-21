@@ -56,6 +56,8 @@ fs::path hubConfigDir() {
     fs::path base = envPath("APPDATA");
     if (base.empty()) base = fs::temp_directory_path();
     return base / "MultiEngine" / "Hub";
+#elif defined(__APPLE__)
+    return homeDir() / "Library" / "Application Support" / "MultiEngine" / "Hub";
 #else
     fs::path base = envPath("XDG_CONFIG_HOME");
     if (base.empty()) base = homeDir() / ".config";
@@ -68,6 +70,8 @@ fs::path defaultEnginesDir() {
     fs::path base = envPath("LOCALAPPDATA");
     if (base.empty()) base = fs::temp_directory_path();
     return base / "MultiEngine" / "Engines";
+#elif defined(__APPLE__)
+    return homeDir() / "Library" / "Application Support" / "MultiEngine" / "Engines";
 #else
     fs::path base = envPath("XDG_DATA_HOME");
     if (base.empty()) base = homeDir() / ".local" / "share";
@@ -76,9 +80,12 @@ fs::path defaultEnginesDir() {
 }
 
 fs::path editorSettingsFile() {
-    // SDL_GetPrefPath("MultiEngine", "Editor"): %APPDATA%\MultiEngine\Editor, ~/.local/share/MultiEngine/Editor
+    // SDL_GetPrefPath("MultiEngine", "Editor"): %APPDATA%\MultiEngine\Editor, ~/.local/share/MultiEngine/Editor,
+    // ~/Library/Application Support/MultiEngine/Editor (macOS)
 #ifdef _WIN32
     fs::path base = envPath("APPDATA");
+#elif defined(__APPLE__)
+    fs::path base = homeDir() / "Library" / "Application Support";
 #else
     fs::path base = envPath("XDG_DATA_HOME");
     if (base.empty()) base = homeDir() / ".local" / "share";

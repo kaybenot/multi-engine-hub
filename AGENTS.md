@@ -11,7 +11,7 @@ src/core/     the logic, no UI (library hub_core; the tests link only this). Inc
   Engines       installed releases (<engines dir>/<version>/hub-engine.json), local engine folders, install / uninstall
   Projects      reading .meproject files, the editor's command line (--project, --create-project)
   Settings      settings.json in the user's config folder
-  Http          HTTPS GET: WinHTTP (Windows), libcurl (Linux); file:// for tests
+  Http          HTTPS GET: WinHTTP (Windows), libcurl (Linux, macOS); file:// for tests
   Process       child processes (editor, tar, git) with their output in a log file
   Sha256, Version, Paths, Shell (file manager, recycle bin)
 src/app/      the window: SDL3 + Dear ImGui (SDL_Renderer), HubApp (pages and dialogs), Theme (the editor's look), I18n
@@ -30,8 +30,8 @@ python3 scripts/check_locales.py
 `MultiEngineHub --page engines --screenshot out.bmp` draws a page and saves it (documentation images; set
 `ME_HUB_RELEASES_FILE` to a saved `GET /releases` answer to show releases without GitHub).
 
-CI (`.github/workflows/ci.yml`) builds and tests on Windows and Linux on pushes to `main` and on pull requests.
-The **Release** workflow (run by hand) builds both platforms and publishes `v<version>` from `CMakeLists.txt`:
+CI (`.github/workflows/ci.yml`) builds and tests on Windows, Linux and macOS on pushes to `main` and on pull requests.
+The **Release** workflow (run by hand) builds every platform and publishes `v<version>` from `CMakeLists.txt`:
 raise `project(MultiEngineHub VERSION ...)` first.
 
 ## Conventions

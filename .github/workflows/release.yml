@@ -33,6 +33,9 @@ jobs:
             asset: MultiEngineHub.exe
           - os: ubuntu-24.04
             asset: MultiEngineHub-linux-x64.tar.gz
+          # an application bundle, signed ad hoc (no Apple Developer ID): the first start needs right-click > Open
+          - os: macos-26
+            asset: MultiEngineHub-macos-arm64.zip
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -45,7 +48,9 @@ jobs:
       - name: Build and test
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release; else cmake -S . -B build; fi
+          if [ "$RUNNER_OS" = Linux ]; then cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          elif [ "$RUNNER_OS" = macOS ]; then cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          else cmake -S . -B build; fi
           cmake --build build --config Release --parallel
           ctest --test-dir build -C Release --output-on-failure
       - name: Package
@@ -56,6 +61,11 @@ jobs:
             strip build/bin/MultiEngineHub
             cp LICENSE THIRD_PARTY_NOTICES.md build/bin/
             tar -C build/bin -czf dist/${{ matrix.asset }} MultiEngineHub LICENSE THIRD_PARTY_NOTICES.md
+          elif [ "$RUNNER_OS" = macOS ]; then
+            mkdir -p build/bin/MultiEngineHub.app/Contents/Resources
+            cp LICENSE THIRD_PARTY_NOTICES.md build/bin/MultiEngineHub.app/Contents/Resources/
+            codesign --force --deep --sign - build/bin/MultiEngineHub.app
+            ditto -c -k --keepParent build/bin/MultiEngineHub.app dist/${{ matrix.asset }}
           else
             cp build/bin/Release/MultiEngineHub.exe dist/ 2>/dev/null || cp build/bin/MultiEngineHub.exe dist/
           fi

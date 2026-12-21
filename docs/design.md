@@ -36,7 +36,8 @@ An engine folder without `hub-engine.json` is not the hub's, so a half-finished 
 Uninstalling renames the folder to `.removing-<version>` first, then deletes it; only folders inside the engines
 folder that carry the marker are ever deleted.
 
-Default engines folder: `%LOCALAPPDATA%\MultiEngine\Engines` (Windows), `~/.local/share/MultiEngine/Engines` (Linux).
+Default engines folder: `%LOCALAPPDATA%\MultiEngine\Engines` (Windows), `~/.local/share/MultiEngine/Engines` (Linux),
+`~/Library/Application Support/MultiEngine/Engines` (macOS).
 
 ## Local engines
 
@@ -80,7 +81,7 @@ the download's SHA-256 and the publisher's signature are the editor's job, becau
 ## Stack
 
 C++20, SDL3 and Dear ImGui with SDL's 2D renderer: the editor's stack and look (its "Multi" theme), and one
-executable that needs nothing installed. HTTPS through WinHTTP on Windows and libcurl on Linux; SHA-256 of its own.
+executable that needs nothing installed. HTTPS through WinHTTP on Windows and libcurl on Linux and macOS; SHA-256 of its own.
 UI translations are compiled in.
 
 ## Later

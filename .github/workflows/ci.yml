@@ -1,4 +1,4 @@
-# Build and test on Windows and Linux.
+# Build and test on Windows, Linux and macOS (Apple Silicon).
 name: CI
 
 on:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-24.04]
+        os: [windows-2025, ubuntu-24.04, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -32,8 +32,27 @@ jobs:
       - name: Configure
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release; else cmake -S . -B build; fi
+          if [ "$RUNNER_OS" = Linux ]; then cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          elif [ "$RUNNER_OS" = macOS ]; then cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          else cmake -S . -B build; fi
       - name: Build
         run: cmake --build build --config Release --parallel
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
+      # macOS: nobody on the team has a Mac, so CI draws the hub's pages there (the runner has a desktop) and keeps the
+      # pictures as an artifact: HiDPI, fonts and layout can be looked at without a Mac
+      - name: Screenshots (macOS)
+        if: runner.os == 'macOS'
+        env:
+          ME_HUB_RELEASES_FILE: ${{ github.workspace }}/tests/data/releases.json
+        run: |
+          mkdir -p screenshots
+          for page in projects engines settings; do
+            build/bin/MultiEngineHub.app/Contents/MacOS/MultiEngineHub --page "$page" --screenshot "screenshots/hub-macos-$page.bmp"
+          done
+          ls -l screenshots
+      - uses: actions/upload-artifact@v6
+        if: runner.os == 'macOS'
+        with:
+          name: hub-macos-screenshots
+          path: screenshots/

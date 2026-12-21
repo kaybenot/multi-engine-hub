@@ -25,6 +25,7 @@ void loadFonts(float size) {
     io.Fonts->Clear();
     std::error_code ec;
     for (const char* path : {"C:/Windows/Fonts/segoeui.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf",
+                             "/System/Library/Fonts/Supplemental/Arial.ttf",
                              "/System/Library/Fonts/SFNS.ttf"}) {
         if (std::filesystem::exists(path, ec) && io.Fonts->AddFontFromFileTTF(path, size)) return;
     }

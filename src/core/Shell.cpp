@@ -10,6 +10,9 @@
 #define NOMINMAX
 #include <windows.h>
 #include <shellapi.h>
+#elif defined(__APPLE__)
+#include <objc/message.h>
+#include <objc/runtime.h>
 #endif
 
 namespace hub {
@@ -61,6 +64,39 @@ bool moveToTrash(const fs::path& path, std::string* error) {
 }
 
 bool trashAvailable() { return true; }
+#elif defined(__APPLE__)
+void revealInFileManager(const fs::path& path) {
+    const fs::path opener = findProgram("open");
+    if (opener.empty()) return;
+    std::thread([opener, path] { runAndWait(opener, {"-R", pathToUtf8(path)}, {}, nullptr); }).detach();
+}
+
+bool trashAvailable() { return true; }
+
+bool moveToTrash(const fs::path& path, std::string* error) {
+    // [[NSFileManager defaultManager] trashItemAtURL:url resultingItemURL:nil error:&e] through the Objective-C runtime's
+    // C functions (no Objective-C++ file in the hub)
+    using Send = id (*)(id, SEL);
+    std::error_code ec;
+    const std::string file = pathToUtf8(fs::absolute(path, ec).lexically_normal());
+    id manager = reinterpret_cast<Send>(objc_msgSend)(reinterpret_cast<id>(objc_getClass("NSFileManager")), sel_registerName("defaultManager"));
+    const BOOL directory = fs::is_directory(path, ec) ? YES : NO;
+    id url = reinterpret_cast<id (*)(id, SEL, const char*, BOOL, id)>(objc_msgSend)(
+        reinterpret_cast<id>(objc_getClass("NSURL")), sel_registerName("fileURLWithFileSystemRepresentation:isDirectory:relativeToURL:"),
+        file.c_str(), directory, nullptr);
+    id failure = nullptr;
+    const BOOL ok = url && manager ? reinterpret_cast<BOOL (*)(id, SEL, id, id*, id*)>(objc_msgSend)(
+                                         manager, sel_registerName("trashItemAtURL:resultingItemURL:error:"), url, nullptr, &failure)
+                                   : NO;
+    if (ok == YES) return true;
+    if (error) {
+        *error = "the folder could not be moved to the Trash";
+        if (failure)
+            if (id text = reinterpret_cast<Send>(objc_msgSend)(failure, sel_registerName("localizedDescription")))
+                *error += std::string(" (") + reinterpret_cast<const char* (*)(id, SEL)>(objc_msgSend)(text, sel_registerName("UTF8String")) + ")";
+    }
+    return false;
+}
 #else
 void revealInFileManager(const fs::path& path) {
     std::error_code ec;
