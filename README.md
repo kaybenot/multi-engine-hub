@@ -39,3 +39,8 @@ Windows: Visual Studio 2022 or newer. Linux: a C++20 compiler, CMake, ninja and
 SDL3, Dear ImGui and nlohmann/json are downloaded by CMake. `-DHUB_BUILD_APP=OFF` builds only the logic and its tests.
 
 How it works: [design](docs/design.md). Working on the hub: [AGENTS.md](AGENTS.md).
+
+## License
+
+[MIT](LICENSE). The libraries built into the hub (SDL, Dear ImGui, nlohmann/json) are listed with their licenses in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

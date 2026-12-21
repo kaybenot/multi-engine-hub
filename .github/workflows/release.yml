@@ -54,7 +54,8 @@ jobs:
           mkdir -p dist
           if [ "$RUNNER_OS" = Linux ]; then
             strip build/bin/MultiEngineHub
-            tar -C build/bin -czf dist/${{ matrix.asset }} MultiEngineHub
+            cp LICENSE THIRD_PARTY_NOTICES.md build/bin/
+            tar -C build/bin -czf dist/${{ matrix.asset }} MultiEngineHub LICENSE THIRD_PARTY_NOTICES.md
           else
             cp build/bin/Release/MultiEngineHub.exe dist/ 2>/dev/null || cp build/bin/MultiEngineHub.exe dist/
           fi
@@ -73,6 +74,8 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: License files next to the executables
+        run: cp LICENSE THIRD_PARTY_NOTICES.md dist/
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
