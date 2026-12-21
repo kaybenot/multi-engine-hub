@@ -44,4 +44,6 @@ raise `project(MultiEngineHub VERSION ...)` first.
   the editor's command line. A change to either needs the engine's side first; a hub must keep reading older
   releases.
 - Work that blocks (network, unpacking, scanning projects) runs on a worker thread; the UI polls its state.
+- The hub is MIT ([LICENSE](LICENSE)). A new third-party library must have a permissive license and gets a row and its
+  license text in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which the release ships next to the executables.
 - Add tests to `tests/hub_tests.cpp` for logic; the UI is checked by running it.
