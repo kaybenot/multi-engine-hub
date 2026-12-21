@@ -29,6 +29,9 @@ jobs:
       - name: Translations
         run: python3 scripts/check_locales.py
         shell: bash
+      - name: Release script
+        run: python3 scripts/release/test_release.py
+        shell: bash
       - name: Configure
         shell: bash
         run: |
