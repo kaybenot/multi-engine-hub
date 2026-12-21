@@ -54,6 +54,7 @@ bool HubSettings::load(const fs::path& file) {
     engineRepo = j.value("engineRepo", std::string(kDefaultEngineRepo));
     if (engineRepo.empty()) engineRepo = kDefaultEngineRepo;
     githubToken = j.value("githubToken", "");
+    packageRegistry = j.value("packageRegistry", "");
     projectsLocation = j.value("projectsLocation", "");
     showPrereleases = j.value("showPrereleases", false);
     editorProjectsImported = j.value("editorProjectsImported", false);
@@ -69,6 +70,7 @@ bool HubSettings::save(const fs::path& file) const {
               {"enginesDir", enginesDir},
               {"engineRepo", engineRepo},
               {"githubToken", githubToken},
+              {"packageRegistry", packageRegistry},
               {"projectsLocation", projectsLocation},
               {"showPrereleases", showPrereleases},
               {"editorProjectsImported", editorProjectsImported},
