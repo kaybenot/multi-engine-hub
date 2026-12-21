@@ -78,6 +78,17 @@ The Packages page lists the engine's package registry: `index.json` in the GitHu
 the download's SHA-256 and the publisher's signature are the editor's job, because a package goes into one project.
 `ME_HUB_REGISTRY_FILE` reads a saved index instead (screenshots, tests).
 
+## Releases
+
+The same flow as the engine's (its `docs/design/releases.md`): `.github/workflows/release.yml` runs on every push to
+`main`. When the version in `CMakeLists.txt` has no tag yet, the push is the merge of a release pull request: the
+workflow builds the hub for Windows, Linux and macOS and publishes `v<version>` with the version's `CHANGELOG.md`
+section as notes; the tag is made only after every platform built. Otherwise `scripts/release/release.py prepare-pr`
+rewrites the branch `release/next` (the next version: minor by default, `release:patch` / `release:major` labels on
+the release pull request; the changelog from the merged pull requests, without `skip-changelog` ones) and opens or
+updates the "Release v<version>" pull request. GitHub Actions must be allowed to create pull requests (Settings >
+Actions > General).
+
 ## Stack
 
 C++20, SDL3 and Dear ImGui with SDL's 2D renderer: the editor's stack and look (its "Multi" theme), and one
@@ -88,4 +99,3 @@ UI translations are compiled in.
 
 - The hub updating itself (its own releases carry a version).
 - Engine modules (Linux / Windows build support, documentation) as separate downloads.
-- macOS.

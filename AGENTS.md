@@ -17,7 +17,7 @@ src/core/     the logic, no UI (library hub_core; the tests link only this). Inc
 src/app/      the window: SDL3 + Dear ImGui (SDL_Renderer), HubApp (pages and dialogs), Theme (the editor's look), I18n
 locales/      UI translations (<code>.json, compiled into the executable)
 tests/        hub_tests (logic, incl. a full install from a file:// release), data/ (a saved GitHub answer)
-scripts/      check_locales.py (every UI text translated)
+scripts/      check_locales.py (every UI text translated), release/ (the release pull request, release notes; with tests)
 ```
 
 ## Building and testing
@@ -31,8 +31,11 @@ python3 scripts/check_locales.py
 `ME_HUB_RELEASES_FILE` to a saved `GET /releases` answer to show releases without GitHub).
 
 CI (`.github/workflows/ci.yml`) builds and tests on Windows, Linux and macOS on pushes to `main` and on pull requests.
-The **Release** workflow (run by hand) builds every platform and publishes `v<version>` from `CMakeLists.txt`:
-raise `project(MultiEngineHub VERSION ...)` first.
+**Releases** work like the engine's: never change the version by hand. Every push to `main` refreshes the
+"Release v<version>" pull request (branch `release/next`: the version in `CMakeLists.txt` and a `CHANGELOG.md` section
+from the titles of the merged pull requests, so write titles that read well in a changelog). Merging it builds Windows,
+Linux and macOS, tags `v<version>` and publishes the GitHub Release. Label a pull request `skip-changelog` to leave it
+out; label the release pull request `release:patch` or `release:major` to change the default minor bump.
 
 ## Conventions
 
