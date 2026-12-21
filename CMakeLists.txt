@@ -3,6 +3,10 @@ if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 # The hub's own version (its releases are tagged hub-v<version>, independent of engine versions).
+# macOS: Apple Silicon, macOS 14+ (as the engine)
+if(APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Oldest macOS the hub runs on")
+endif()
 project(MultiEngineHub VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -44,6 +48,9 @@ if(WIN32)
 else()
     find_package(CURL REQUIRED)
     target_link_libraries(hub_core PUBLIC CURL::libcurl)
+    if(APPLE)
+        target_link_libraries(hub_core PUBLIC "-framework Foundation" objc)  # the Trash (NSFileManager, Shell.cpp)
+    endif()
 endif()
 if(MSVC)
     target_compile_options(hub_core PRIVATE /W4 /utf-8)
@@ -61,7 +68,8 @@ if(HUB_BUILD_APP)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedLocales.cmake
         DEPENDS ${HUB_LOCALES} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedLocales.cmake
         COMMENT "Embedding the hub's translations")
-    add_executable(MultiEngineHub WIN32
+    # a windowed program on Windows (no console), an application bundle on macOS (MultiEngineHub.app)
+    add_executable(MultiEngineHub WIN32 MACOSX_BUNDLE
         src/app/main.cpp
         src/app/HubApp.cpp
         src/app/I18n.cpp
@@ -74,7 +82,12 @@ if(HUB_BUILD_APP)
     else()
         target_compile_options(MultiEngineHub PRIVATE -Wall -Wextra)
     endif()
-    install(TARGETS MultiEngineHub RUNTIME DESTINATION .)
+    set_target_properties(MultiEngineHub PROPERTIES
+        MACOSX_BUNDLE_BUNDLE_NAME "Multi Engine Hub"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.kaybenot.multi-engine-hub"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}")
+    install(TARGETS MultiEngineHub RUNTIME DESTINATION . BUNDLE DESTINATION .)
 endif()
 
 # ---- tests
