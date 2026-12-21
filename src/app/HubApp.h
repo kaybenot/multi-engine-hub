@@ -13,6 +13,7 @@
 
 #include "core/Engines.h"
 #include "core/Job.h"
+#include "core/Packages.h"
 #include "core/Process.h"
 #include "core/Projects.h"
 #include "core/Releases.h"
@@ -28,10 +29,10 @@ public:
     void onFocusGained();
     bool busy() const;  // background work running: keep drawing frames
     float uiScale() const { return settings_.uiScale; }
-    void showPage(const std::string& name);  // "projects", "engines", "settings" (--page)
+    void showPage(const std::string& name);  // "projects", "engines", "packages", "settings" (--page)
 
 private:
-    enum class Page { Projects, Engines, Settings };
+    enum class Page { Projects, Engines, Packages, Settings };
 
     // ---- state shared with worker threads
     struct ReleaseFetch {
@@ -40,6 +41,12 @@ private:
         std::string error;
         bool done = false;
         std::atomic<bool> cancel{false};
+    };
+    struct PackageFetch {
+        std::mutex mutex;
+        std::vector<RegistryPackage> packages;
+        std::string error;
+        bool done = false;
     };
     struct ProjectScan {
         std::mutex mutex;
@@ -80,6 +87,7 @@ private:
     void drawSidebar(float width);
     void drawProjects();
     void drawEngines();
+    void drawPackages();
     void drawSettings();
     void drawNewProjectDialog();
     void drawCloneDialog();
@@ -95,6 +103,9 @@ private:
     void refreshEngines();
     void startReleaseFetch();
     void pollReleaseFetch();
+    void startPackageFetch();
+    void pollPackageFetch();
+    std::string registryUrl() const;
     void startProjectScan();
     void pollProjectScan();
     void openProject(const ProjectInfo& project, const EngineInstall* chosen = nullptr, bool confirmed = false);
@@ -127,6 +138,13 @@ private:
     bool releasesLoaded_ = false;
     double releasesFetchedAt_ = -1e9;
     std::shared_ptr<ReleaseFetch> fetch_;
+    std::vector<RegistryPackage> packages_;  // the package registry (Packages page)
+    std::string packagesError_;
+    bool packagesLoaded_ = false;
+    std::shared_ptr<PackageFetch> packageFetch_;
+    char packageFilter_[128] = "";
+    std::string packageCategory_;  // empty: all
+    char registryEdit_[512] = "";
     std::shared_ptr<ProjectScan> scan_;
     double scannedAt_ = -1e9;
     double enginesScannedAt_ = -1e9;

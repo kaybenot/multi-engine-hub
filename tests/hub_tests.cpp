@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/Engines.h"
+#include "core/Packages.h"
 #include "core/Paths.h"
 #include "core/Process.h"
 #include "core/Projects.h"
@@ -350,6 +351,55 @@ TEST(engine_source) {
     CHECK(runAndWait(git, engineSourceCloneArgs(r, "0.5.0", pathToUtf8(clone)), {}, &output, &error) == 0);
     auto e = detectEngine(clone);
     CHECK(e && e->version == "0.5.0" && !e->hasEditor());
+}
+
+TEST(package_registry) {
+    // the engine's version ranges
+    CHECK(engineRangeMatches("0.5.3", "^0.5.0"));
+    CHECK(!engineRangeMatches("0.6.0", "^0.5.0"));  // 0.x: a minor version may break packages
+    CHECK(engineRangeMatches("1.4.0", "^1.2.0") && !engineRangeMatches("2.0.0", "^1.2.0"));
+    CHECK(engineRangeMatches("0.6.0", "0.5.0") && engineRangeMatches("0.6.0", ">=0.5.0") && !engineRangeMatches("0.4.9", "0.5.0"));
+    CHECK(engineRangeMatches("0.5.9", "~0.5.1") && !engineRangeMatches("0.6.0", "~0.5.1"));
+    CHECK(engineRangeMatches("0.5.0-dev", "^0.5.0"));  // a source checkout's version counts as the release
+    CHECK(engineRangeMatches("9.9.9", "") && engineRangeMatches("9.9.9", "*"));
+    CHECK(!engineRangeMatches("not a version", "^0.5.0"));
+
+    const std::string index = R"({
+        "schema": 1,
+        "packages": [
+            { "id": "com.example.zeta", "displayName": "Zeta", "category": "Audio", "publicKey": "ed25519:00",
+              "keywords": ["sound", 4], "repository": "https://github.com/example/zeta",
+              "versions": [ { "version": "1.2.0", "engine": "^0.5.0", "url": "https://github.com/example/zeta/releases/download/v1.2.0/z.tar.gz" },
+                            { "version": "1.10.0", "engine": "^0.6.0", "url": "https://github.com/example/zeta/releases/download/v1.10.0/z.tar.gz" } ] },
+            { "id": "old.git", "name": "Alpha", "version": "0.3.0", "git": "https://github.com/example/alpha.git" },
+            { "id": "com.example.zeta", "displayName": "Duplicate", "versions": [ { "version": "9.0.0" } ] },
+            { "id": "no.versions", "versions": [] },
+            { "displayName": "No id" }
+        ] })";
+    std::vector<RegistryPackage> list;
+    std::string error;
+    CHECK(parsePackageIndex(index, list, &error));
+    CHECK(list.size() == 2);
+    if (list.size() == 2) {
+        CHECK(list[0].displayName == "Alpha" && list[1].displayName == "Zeta");  // by name
+        CHECK(list[0].repository == "https://github.com/example/alpha.git" && list[0].versions.size() == 1);
+        const RegistryPackage& z = list[1];
+        CHECK(z.versions.size() == 2 && z.versions[0].version == "1.10.0");  // newest first, by number
+        CHECK(z.keywords.size() == 1 && z.publicKey == "ed25519:00" && z.category == "Audio");
+        CHECK(z.newestFor({"0.5.2"}) && z.newestFor({"0.5.2"})->version == "1.2.0");
+        CHECK(z.newestFor({"0.5.2", "0.6.1"}) && z.newestFor({"0.5.2", "0.6.1"})->version == "1.10.0");
+        CHECK(!z.newestFor({"0.4.0"}));
+        CHECK(!z.newestFor({}));
+        CHECK(list[0].newestFor({"0.1.0"}));  // no engine range: any engine
+    }
+    CHECK(!parsePackageIndex(R"([1, 2])", list, &error) && !error.empty());
+    CHECK(!parsePackageIndex("not json", list, &error));
+
+    TempDir t;
+    writeFile(t.path / "index.json", index);
+    std::vector<RegistryPackage> fetched;
+    CHECK(fetchPackageIndex(fileUrl(t.path / "index.json"), fetched, &error) && fetched.size() == 2);
+    CHECK(!fetchPackageIndex(fileUrl(t.path / "missing.json"), fetched, &error));
 }
 
 TEST(processes) {
