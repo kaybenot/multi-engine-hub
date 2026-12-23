@@ -69,12 +69,21 @@ if(HUB_BUILD_APP)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedLocales.cmake
         DEPENDS ${HUB_LOCALES} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedLocales.cmake
         COMMENT "Embedding the hub's translations")
+    # the UI font for systems without Segoe UI or San Francisco, compiled in
+    set(HUB_FONT ${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/DejaVuSans.ttf)
+    add_custom_command(
+        OUTPUT ${CMAKE_BINARY_DIR}/generated/DejaVuSans.inc
+        COMMAND ${CMAKE_COMMAND} -DINPUT=${HUB_FONT} -DOUTPUT=${CMAKE_BINARY_DIR}/generated/DejaVuSans.inc -DNAME=kDejaVuSans
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake
+        DEPENDS ${HUB_FONT} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake
+        COMMENT "Embedding DejaVuSans.ttf")
     # a windowed program on Windows (no console), an application bundle on macOS (MultiEngineHub.app)
     add_executable(MultiEngineHub WIN32 MACOSX_BUNDLE
         src/app/main.cpp
         src/app/HubApp.cpp
         src/app/I18n.cpp
         src/app/Theme.cpp
+        ${CMAKE_BINARY_DIR}/generated/DejaVuSans.inc
         ${CMAKE_BINARY_DIR}/generated/Locales.inc)
     target_include_directories(MultiEngineHub PRIVATE ${CMAKE_BINARY_DIR}/generated)
     target_link_libraries(MultiEngineHub PRIVATE hub_core hub_imgui)

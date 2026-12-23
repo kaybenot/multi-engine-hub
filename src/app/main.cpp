@@ -32,18 +32,20 @@ void setWindowIcon(SDL_Window* window) {
 }
 #endif
 
+#include "DejaVuSans.inc"
+
+// The system's UI font on Windows and macOS; everywhere else, and when it is missing, DejaVu Sans, which is compiled in:
+// where Linux distributions keep their fonts differs, and Dear ImGui's built-in font has no Polish letters.
 void loadFonts(float size) {
     ImGuiIO& io = ImGui::GetIO();
     io.Fonts->Clear();
     std::error_code ec;
-    for (const char* path : {"C:/Windows/Fonts/segoeui.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf",
-                             "/System/Library/Fonts/Supplemental/Arial.ttf",
-                             "/System/Library/Fonts/SFNS.ttf"}) {
+    for (const char* path : {"C:/Windows/Fonts/segoeui.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/SFNS.ttf"}) {
         if (std::filesystem::exists(path, ec) && io.Fonts->AddFontFromFileTTF(path, size)) return;
     }
     ImFontConfig config;
-    config.SizePixels = size;
-    io.Fonts->AddFontDefault(&config);
+    config.FontDataOwnedByAtlas = false;
+    io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(kDejaVuSans), static_cast<int>(sizeof(kDejaVuSans)), size, &config);
 }
 
 bool saveScreenshot(SDL_Renderer* renderer, const char* file) {
