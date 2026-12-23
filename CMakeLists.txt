@@ -88,6 +88,25 @@ if(HUB_BUILD_APP)
         MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.kaybenot.multi-engine-hub"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}")
+    # the icon (assets/, made in the engine repository's branding/): a resource of the .exe, the bundle's .icns, on Linux
+    # a PNG compiled in for the window
+    set(HUB_ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets)
+    if(WIN32)
+        file(WRITE ${CMAKE_BINARY_DIR}/generated/hub.rc.tmp "1 ICON \"${HUB_ASSETS}/hub.ico\"\n")
+        file(COPY_FILE ${CMAKE_BINARY_DIR}/generated/hub.rc.tmp ${CMAKE_BINARY_DIR}/generated/hub.rc ONLY_IF_DIFFERENT)
+        set_source_files_properties(${CMAKE_BINARY_DIR}/generated/hub.rc PROPERTIES OBJECT_DEPENDS ${HUB_ASSETS}/hub.ico)
+        target_sources(MultiEngineHub PRIVATE ${CMAKE_BINARY_DIR}/generated/hub.rc)
+    elseif(APPLE)
+        set_source_files_properties(${HUB_ASSETS}/hub.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+        target_sources(MultiEngineHub PRIVATE ${HUB_ASSETS}/hub.icns)
+        set_target_properties(MultiEngineHub PROPERTIES MACOSX_BUNDLE_ICON_FILE hub.icns)
+    else()
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${HUB_ASSETS}/hub.png)
+        file(READ ${HUB_ASSETS}/hub.png HUB_ICON HEX)
+        string(REGEX REPLACE "(..)" "0x\\1," HUB_ICON "${HUB_ICON}")
+        file(WRITE ${CMAKE_BINARY_DIR}/generated/HubIcon.inc.tmp "constexpr unsigned char kHubIcon[] = {${HUB_ICON}};\n")
+        file(COPY_FILE ${CMAKE_BINARY_DIR}/generated/HubIcon.inc.tmp ${CMAKE_BINARY_DIR}/generated/HubIcon.inc ONLY_IF_DIFFERENT)
+    endif()
     install(TARGETS MultiEngineHub RUNTIME DESTINATION . BUNDLE DESTINATION .)
 endif()
 

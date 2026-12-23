@@ -15,6 +15,7 @@ src/core/     the logic, no UI (library hub_core; the tests link only this). Inc
   Process       child processes (editor, tar, git) with their output in a log file
   Sha256, Version, Paths, Shell (file manager, recycle bin)
 src/app/      the window: SDL3 + Dear ImGui (SDL_Renderer), HubApp (pages and dialogs), Theme (the editor's look), I18n
+assets/       the icon (.ico, .icns, .png), copied from branding/generated in the engine repository
 locales/      UI translations (<code>.json, compiled into the executable)
 tests/        hub_tests (logic, incl. a full install from a file:// release), data/ (a saved GitHub answer)
 scripts/      check_locales.py (every UI text translated), release/ (the release pull request, release notes; with tests)

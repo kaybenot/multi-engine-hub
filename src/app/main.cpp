@@ -20,6 +20,18 @@
 
 namespace {
 
+#if !defined(_WIN32) && !defined(__APPLE__)
+#include "HubIcon.inc"  // kHubIcon: assets/hub.png (CMakeLists.txt)
+
+// Windows and macOS take the icon from the executable and the bundle.
+void setWindowIcon(SDL_Window* window) {
+    SDL_Surface* icon = SDL_LoadPNG_IO(SDL_IOFromConstMem(kHubIcon, sizeof(kHubIcon)), true);
+    // not every desktop has window icons (Wayland without xdg-toplevel-icon): the hub works without one
+    if (!icon || !SDL_SetWindowIcon(window, icon)) std::fprintf(stderr, "window icon: %s\n", SDL_GetError());
+    SDL_DestroySurface(icon);
+}
+#endif
+
 void loadFonts(float size) {
     ImGuiIO& io = ImGui::GetIO();
     io.Fonts->Clear();
@@ -65,6 +77,9 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "ERROR: SDL_CreateWindow: %s\n", SDL_GetError());
         return 1;
     }
+#if !defined(_WIN32) && !defined(__APPLE__)
+    setWindowIcon(window);
+#endif
     SDL_SetWindowMinimumSize(window, 760, 480);
     SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
     if (!renderer) {
