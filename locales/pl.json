@@ -163,6 +163,8 @@
     "engine {}": "silnik {}",
     "not for your engines": "nie dla twoich silników",
     "signed": "podpisana",
+    "key revoked": "klucz unieważniony",
+    "The key this package is signed with is not trusted any more: the editor does not install it until its author signs it with a new one.": "Klucz, którym podpisano tę paczkę, nie jest już zaufany: edytor nie zainstaluje jej, dopóki autor nie podpisze jej nowym.",
     "{} for your engines": "{} dla twoich silników"
   }
 }

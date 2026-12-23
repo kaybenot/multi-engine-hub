@@ -366,7 +366,9 @@ TEST(package_registry) {
 
     const std::string index = R"({
         "schema": 1,
+        "revokedKeys": [ { "key": "ed25519:AB", "date": "2026-12-23", "reason": "The secret key leaked." }, 7, { "date": "2026-12-23" } ],
         "packages": [
+            { "id": "com.example.leaked", "displayName": "Leaked", "publicKey": "ed25519:ab", "versions": [ { "version": "1.0.0" } ] },
             { "id": "com.example.zeta", "displayName": "Zeta", "category": "Audio", "publicKey": "ed25519:00",
               "keywords": ["sound", 4], "repository": "https://github.com/example/zeta",
               "versions": [ { "version": "1.2.0", "engine": "^0.5.0", "url": "https://github.com/example/zeta/releases/download/v1.2.0/z.tar.gz" },
@@ -379,11 +381,13 @@ TEST(package_registry) {
     std::vector<RegistryPackage> list;
     std::string error;
     CHECK(parsePackageIndex(index, list, &error));
-    CHECK(list.size() == 2);
-    if (list.size() == 2) {
-        CHECK(list[0].displayName == "Alpha" && list[1].displayName == "Zeta");  // by name
+    CHECK(list.size() == 3);
+    if (list.size() == 3) {
+        CHECK(list[0].displayName == "Alpha" && list[1].displayName == "Leaked" && list[2].displayName == "Zeta");  // by name
+        CHECK(list[1].keyRevoked && list[1].revokedDate == "2026-12-23" && list[1].revokedReason == "The secret key leaked.");
+        CHECK(!list[0].keyRevoked && !list[2].keyRevoked);  // no key; another key
         CHECK(list[0].repository == "https://github.com/example/alpha.git" && list[0].versions.size() == 1);
-        const RegistryPackage& z = list[1];
+        const RegistryPackage& z = list[2];
         CHECK(z.versions.size() == 2 && z.versions[0].version == "1.10.0");  // newest first, by number
         CHECK(z.keywords.size() == 1 && z.publicKey == "ed25519:00" && z.category == "Audio");
         CHECK(z.newestFor({"0.5.2"}) && z.newestFor({"0.5.2"})->version == "1.2.0");
@@ -398,7 +402,7 @@ TEST(package_registry) {
     TempDir t;
     writeFile(t.path / "index.json", index);
     std::vector<RegistryPackage> fetched;
-    CHECK(fetchPackageIndex(fileUrl(t.path / "index.json"), fetched, &error) && fetched.size() == 2);
+    CHECK(fetchPackageIndex(fileUrl(t.path / "index.json"), fetched, &error) && fetched.size() == 3);
     CHECK(!fetchPackageIndex(fileUrl(t.path / "missing.json"), fetched, &error));
 }
 

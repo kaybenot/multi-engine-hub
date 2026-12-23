@@ -74,7 +74,8 @@ The Packages page lists the engine's package registry: `index.json` in the GitHu
 `docs/design/package-registry.md` of the engine repository. The hub reads `id`, `displayName`, `description`, `author`,
 `category`, `license`, `keywords`, `repository`, `documentation`, `publicKey` and each version's `version` and `engine`
 (a range such as `^0.5.0`, matched the engine's way against every installed engine), and older indexes that list a
-`git` repository. It only shows the list and opens a package's manual or repository (https links only); installing,
+`git` repository. A package whose `publicKey` is in the index's `revokedKeys` (a leaked key) is marked, with the date
+and the reason: the editor refuses to install it. The hub only shows the list and opens a package's manual or repository (https links only); installing,
 the download's SHA-256 and the publisher's signature are the editor's job, because a package goes into one project.
 `ME_HUB_REGISTRY_FILE` reads a saved index instead (screenshots, tests).
 

@@ -22,6 +22,9 @@ struct RegistryPackage {
     std::string id, displayName, description, author, category, license, repository, documentation, publicKey;
     std::vector<std::string> keywords;
     std::vector<PackageVersion> versions;  // newest first
+    // the registry revoked publicKey (it leaked): the editor installs no version until the author signs with a new key
+    bool keyRevoked = false;
+    std::string revokedDate, revokedReason;
 
     // the newest version that works with one of these engine versions (nullptr: none)
     const PackageVersion* newestFor(const std::vector<std::string>& engineVersions) const;
