@@ -3,6 +3,12 @@
 Every release of Multi Engine Hub. A section is written by the release pull request ("Release v<version>") from the
 titles of the pull requests merged since the last release; see `scripts/release/release.py`.
 
+## [0.5.0] - 2026-12-23
+
+- Hub icon and logo (#11)
+- Mark packages whose signing key was revoked (#9)
+- Show Polish letters in the hub on every Linux distribution (#14)
+
 ## [0.4.0] - 2026-12-22
 
 - Releases through a release pull request, like the engine (#7)
