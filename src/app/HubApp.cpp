@@ -1302,7 +1302,12 @@ void HubApp::drawPackages() {
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(p.author.c_str());
             if (!p.license.empty()) ImGui::TextDisabled("%s", p.license.c_str());
-            if (!p.publicKey.empty()) {
+            if (p.keyRevoked) {
+                ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), "%s", tr("key revoked"));
+                const std::string why = p.revokedDate + (p.revokedDate.empty() || p.revokedReason.empty() ? "" : ": ") + p.revokedReason;
+                ImGui::SetItemTooltip("%s\n%s\n%s", tr("The key this package is signed with is not trusted any more: the editor does not install it until its author signs it with a new one."),
+                                      why.c_str(), p.publicKey.c_str());
+            } else if (!p.publicKey.empty()) {
                 ImGui::TextColored(ImVec4(0.45f, 0.9f, 0.45f, 1), "%s", tr("signed"));
                 ImGui::SetItemTooltip("%s", p.publicKey.c_str());
             }

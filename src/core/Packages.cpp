@@ -1,6 +1,7 @@
 #include "core/Packages.h"
 
 #include <algorithm>
+#include <map>
 #include <nlohmann/json.hpp>
 
 #include "core/Http.h"
@@ -13,6 +14,11 @@ namespace {
 std::string str(const json& j, const char* key, const std::string& fallback = {}) {
     auto it = j.find(key);
     return it != j.end() && it->is_string() ? it->get<std::string>() : fallback;
+}
+std::string lowercase(std::string s) {
+    for (char& c : s)
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    return s;
 }
 }  // namespace
 
@@ -58,6 +64,10 @@ bool parsePackageIndex(const std::string& text, std::vector<RegistryPackage>& ou
         if (error) *error = "not a package index (expected {\"packages\": [...]})";
         return false;
     }
+    std::map<std::string, const json*> revoked;  // signing key in lowercase ("AB" and "ab" are the same key) -> its entry
+    if (auto it = j.find("revokedKeys"); it != j.end() && it->is_array())
+        for (const json& r : *it)
+            if (r.is_object() && !str(r, "key").empty()) revoked.emplace(lowercase(str(r, "key")), &r);
     for (const json& e : j["packages"]) {
         if (!e.is_object() || str(e, "id").empty()) continue;
         RegistryPackage p;
@@ -71,6 +81,11 @@ bool parsePackageIndex(const std::string& text, std::vector<RegistryPackage>& ou
         p.repository = str(e, "repository", str(e, "git"));
         p.documentation = str(e, "documentation");
         p.publicKey = str(e, "publicKey");
+        if (auto it = revoked.find(lowercase(p.publicKey)); it != revoked.end()) {
+            p.keyRevoked = true;
+            p.revokedDate = str(*it->second, "date");
+            p.revokedReason = str(*it->second, "reason");
+        }
         if (auto it = e.find("keywords"); it != e.end() && it->is_array())
             for (const json& k : *it)
                 if (k.is_string()) p.keywords.push_back(k.get<std::string>());
