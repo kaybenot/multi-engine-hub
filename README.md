@@ -5,6 +5,9 @@
   <img src="docs/images/logo-on-light.svg" alt="Multi Engine" height="72">
 </picture>
 
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/RyXw2FUbUJ)
+[![CI](https://github.com/kaybenot/multi-engine-hub/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kaybenot/multi-engine-hub/actions/workflows/ci.yml?query=branch%3Amain)
+
 The start point of [Multi Engine](https://github.com/kaybenot/multi-engine): installs engine versions side by side
 from the engine's GitHub Releases and opens every game project with the engine version it belongs to.
 
