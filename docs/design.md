@@ -90,6 +90,9 @@ the release pull request; the changelog from the merged pull requests, without `
 updates the "Release v<version>" pull request. GitHub Actions must be allowed to create pull requests (Settings >
 Actions > General).
 
+`.github/workflows/discord.yml` posts published releases and failed runs on `main` to the project's Discord server with
+the engine's action (`docs/design/discord.md` in the engine repository, also the setup).
+
 ## Stack
 
 C++20, SDL3 and Dear ImGui with SDL's 2D renderer: the editor's stack and look (its "Multi" theme), and one
