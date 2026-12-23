@@ -1,5 +1,10 @@
 # Multi Engine Hub
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-on-dark.svg">
+  <img src="docs/images/logo-on-light.svg" alt="Multi Engine" height="72">
+</picture>
+
 The start point of [Multi Engine](https://github.com/kaybenot/multi-engine): installs engine versions side by side
 from the engine's GitHub Releases and opens every game project with the engine version it belongs to.
 
