@@ -3,6 +3,10 @@
 Every release of Multi Engine Hub. A section is written by the release pull request ("Release v<version>") from the
 titles of the pull requests merged since the last release; see `scripts/release/release.py`.
 
+## [0.6.0] - 2026-12-27
+
+- Choose the starting settings of a new project (#15)
+
 ## [0.5.0] - 2026-12-23
 
 - Hub icon and logo (#11)
