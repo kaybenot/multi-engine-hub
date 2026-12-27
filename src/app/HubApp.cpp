@@ -813,6 +813,29 @@ void HubApp::drawNewProjectDialog() {
     label(tr("Game type"));
     const char* types[] = {tr("Multiplayer (dedicated server)"), tr("Singleplayer"), tr("Both (singleplayer and online)")};
     ImGui::Combo("##type", &newGameType_, types, 3);
+    // the settings to start with: what this engine offers
+    const fs::path& presetRoot = usable[static_cast<size_t>(newEngine_)]->root;
+    if (const std::string of = pathToUtf8(presetRoot) + "|" + language(); ImGui::IsWindowAppearing() || newPresetsOf_ != of) {
+        newPresets_ = projectPresets(presetRoot, language());
+        newPresetsOf_ = of;
+    }
+    const auto preset = std::find_if(newPresets_.begin(), newPresets_.end(), [&](const ProjectPreset& p) { return p.id == newPreset_; });
+    if (preset == newPresets_.end()) newPreset_ = newPresets_.empty() ? std::string() : newPresets_.front().id;
+    if (!newPresets_.empty()) {
+        const ProjectPreset& chosen = preset == newPresets_.end() ? newPresets_.front() : *preset;
+        label(tr("Starting settings"));
+        if (ImGui::BeginCombo("##preset", chosen.name.c_str())) {
+            for (const ProjectPreset& p : newPresets_) {
+                if (ImGui::Selectable(p.name.c_str(), p.id == newPreset_)) newPreset_ = p.id;
+                if (ImGui::IsItemHovered() && !p.what.empty()) ImGui::SetTooltip("%s", p.what.c_str());
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SetCursorPosX(labelW);
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextDisabled("%s", (chosen.what + " " + tr("Everything can be changed later.")).c_str());
+        ImGui::PopTextWrapPos();
+    }
     ImGui::SetCursorPosX(labelW);
     ImGui::Checkbox(tr("Create a git repository"), &newGit_);
     if (newName_[0] && newLocation_[0]) {
@@ -835,7 +858,7 @@ void HubApp::drawNewProjectDialog() {
             fs::create_directories(parent, ec);
             const fs::path log = logsDir() / ("create-" + safeFileName(name) + ".log");
             std::string error;
-            auto process = Process::start(engine.editor, createProjectArgs(parent, name, static_cast<GameType>(newGameType_), newGit_), engine.editor.parent_path(), log, &error);
+            auto process = Process::start(engine.editor, createProjectArgs(parent, name, static_cast<GameType>(newGameType_), newGit_, newPreset_), engine.editor.parent_path(), log, &error);
             if (!process) {
                 newError_ = error;
             } else {

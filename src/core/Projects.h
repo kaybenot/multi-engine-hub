@@ -27,8 +27,18 @@ const char* gameTypeName(GameType type);  // as `editor --game-type` takes it
 // A project name becomes a folder name: no path separators or characters Windows refuses in file names.
 bool validProjectName(const std::string& name);
 
+// The settings a new project can start with, by the kind of game: read from the engine that makes it
+// (templates/project-presets.json, engine 0.10.0 and newer; empty for older ones, which take no --preset).
+struct ProjectPreset {
+    std::string id;    // as `editor --preset` takes it
+    std::string name;  // in `language`, when the engine's editor is translated to it (editor/locales/<language>.json)
+    std::string what;  // one line about it, translated the same way
+};
+std::vector<ProjectPreset> projectPresets(const std::filesystem::path& engineRoot, const std::string& language);
+
 // The editor's arguments: open a project, or create one (`editor --create-project`, engine 0.4.0 and newer).
+// preset: an id of projectPresets(); empty: the argument is left out.
 std::vector<std::string> openProjectArgs(const std::filesystem::path& folder);
-std::vector<std::string> createProjectArgs(const std::filesystem::path& parent, const std::string& name, GameType type, bool git);
+std::vector<std::string> createProjectArgs(const std::filesystem::path& parent, const std::string& name, GameType type, bool git, const std::string& preset = {});
 
 }  // namespace hub

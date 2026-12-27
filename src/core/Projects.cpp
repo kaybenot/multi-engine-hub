@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstring>
+#include <fstream>
 #include <nlohmann/json.hpp>
 
 #include "core/Paths.h"
@@ -92,10 +93,36 @@ bool validProjectName(const std::string& name) {
     return true;
 }
 
+std::vector<ProjectPreset> projectPresets(const fs::path& engineRoot, const std::string& language) {
+    const auto read = [](const fs::path& file) {
+        std::ifstream in(file, std::ios::binary);
+        return in ? nlohmann::json::parse(in, nullptr, false) : nlohmann::json();
+    };
+    const auto text = [](const nlohmann::json& j, const std::string& key) {
+        const auto it = j.is_object() ? j.find(key) : j.end();
+        return j.is_object() && it != j.end() && it->is_string() ? it->get<std::string>() : std::string();
+    };
+    std::vector<ProjectPreset> out;
+    const nlohmann::json file = read(engineRoot / "templates" / "project-presets.json");
+    if (!file.is_object() || !file.contains("presets") || !file["presets"].is_array()) return out;
+    const nlohmann::json locale = language == "en" ? nlohmann::json() : read(engineRoot / "editor" / "locales" / (language + ".json"));
+    const nlohmann::json strings = locale.is_object() ? locale.value("strings", nlohmann::json::object()) : nlohmann::json::object();
+    const auto translated = [&](const std::string& english) {
+        const std::string t = text(strings, english);
+        return t.empty() ? english : t;
+    };
+    for (const nlohmann::json& p : file["presets"]) {
+        const std::string id = text(p, "id"), name = text(p, "name");
+        if (!id.empty() && !name.empty()) out.push_back({id, translated(name), translated(text(p, "what"))});
+    }
+    return out;
+}
+
 std::vector<std::string> openProjectArgs(const fs::path& folder) { return {"--project", pathToUtf8(folder)}; }
 
-std::vector<std::string> createProjectArgs(const fs::path& parent, const std::string& name, GameType type, bool git) {
+std::vector<std::string> createProjectArgs(const fs::path& parent, const std::string& name, GameType type, bool git, const std::string& preset) {
     std::vector<std::string> args = {"--create-project", pathToUtf8(parent), "--name", name, "--game-type", gameTypeName(type)};
+    if (!preset.empty()) args.insert(args.end(), {"--preset", preset});
     if (git) args.push_back("--git");
     return args;
 }
