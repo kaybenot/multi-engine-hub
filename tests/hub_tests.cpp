@@ -202,6 +202,23 @@ TEST(projects) {
     const auto args = createProjectArgs(t.path, "Space Game", GameType::Both, true);
     CHECK(args.size() == 7 && args[0] == "--create-project" && args[3] == "Space Game" && args[5] == "both" && args[6] == "--git");
     CHECK(openProjectArgs(p)[0] == "--project");
+    const auto withPreset = createProjectArgs(t.path, "Space Game", GameType::Both, false, "realistic");
+    CHECK(withPreset.size() == 8 && withPreset[6] == "--preset" && withPreset[7] == "realistic");
+}
+
+TEST(project_presets) {
+    TempDir t;
+    CHECK(projectPresets(t.path, "pl").empty());  // an older engine
+    writeFile(t.path / "templates/project-presets.json",
+              R"({"presets":[{"id":"standard","name":"Most games","what":"Balanced.","when":"x"},{"id":"light","name":"Browser","what":"Cheap.","settings":{}},{"name":"no id"},7]})");
+    writeFile(t.path / "editor/locales/pl.json", R"({"code":"pl","strings":{"Most games":"Większość gier","Cheap.":"Tanie."}})");
+    const auto english = projectPresets(t.path, "en");
+    CHECK(english.size() == 2 && english[0].id == "standard" && english[0].name == "Most games" && english[1].what == "Cheap.");
+    const auto polish = projectPresets(t.path, "pl");
+    CHECK(polish.size() == 2 && polish[0].name == "Większość gier" && polish[0].what == "Balanced." && polish[1].what == "Tanie.");
+    CHECK(projectPresets(t.path, "de").size() == 2);
+    writeFile(t.path / "templates/project-presets.json", "{ broken");
+    CHECK(projectPresets(t.path, "en").empty());
 }
 
 TEST(detect_engines) {

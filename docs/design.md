@@ -64,8 +64,12 @@ The hub keeps a list of project folders (on the first start it takes the editor'
 - another version than the project's: a confirmation first (an upgrade cannot be undone by older engines).
 
 New projects are made by the engine itself: `<editor> --create-project <parent> --name <name> --game-type <type>
-[--git]` (engine 0.4.0 and newer) copies that version's template and opens it. The hub waits until the
+[--preset <id>] [--git]` (engine 0.4.0 and newer) copies that version's template and opens it. The hub waits until the
 `.meproject` appears, or reports the editor's log when it ends without one.
+
+The presets (the settings a project starts with, by the kind of game) belong to the engine: the hub reads
+`templates/project-presets.json` of the chosen engine (`id`, `name`, `what`) and takes the translations of these texts from
+that engine's `editor/locales/<language>.json`. An engine without the file gets no `--preset`, and the row is not shown.
 
 ## Packages
 

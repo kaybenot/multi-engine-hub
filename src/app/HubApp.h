@@ -176,6 +176,9 @@ private:
     char newLocation_[1024] = "";
     int newEngine_ = 0;
     int newGameType_ = 0;
+    std::vector<ProjectPreset> newPresets_;  // of the chosen engine
+    std::string newPresetsOf_;               // that engine's folder (and the language), empty: not read yet
+    std::string newPreset_;                  // the chosen id
     bool newGit_ = true;
     std::string newError_;
     char cloneUrl_[1024] = "";
